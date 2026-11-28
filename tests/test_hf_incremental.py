@@ -226,3 +226,40 @@ def test_quota_wait_retries_commit_receipt_write_without_reupload(tmp_path,monke
     publish_cycle(source,state,api)
     assert len(rejected)==1 and len(calls)==1
     assert json.loads(state.read_text())['ready'][relative]['commit']=='durable'
+
+
+def test_ordinary_group_batch_respects_global_cap_rotation_and_upload_receipts(tmp_path):
+    source,relative=fixture(tmp_path)
+    assets=source/'assets/a';assets.mkdir(parents=True)
+    (assets/'preview.mp4').write_bytes(b'video');(assets/'poster.png').write_bytes(b'poster')
+    original=json.loads((source/relative).read_text())
+    groups=[]
+    for suite in ('suite','second','third'):
+        folder=source/f'{suite}/model/vision-agent';folder.mkdir(parents=True,exist_ok=True)
+        histories={}
+        for number in range(1,4):
+            case=f'{number:04d}';name=f'{suite}/model/vision-agent/case_{case}_attempt_01.json'
+            (source/name).write_text(json.dumps({**original,'case_id':case}))
+            histories[case]=[{'detail':name,'attempt':1,'status':'complete'}]
+        (folder/'index.json').write_text(json.dumps({'cases':histories}))
+        groups.append({'path':f'{suite}/model/vision-agent/index.json'})
+    (source/'catalogue.json').write_text(json.dumps({'groups':groups}))
+    calls=[]
+    api=SimpleNamespace(create_commit=lambda **kwargs:(calls.append(kwargs['operations'])or SimpleNamespace(oid=str(len(calls)))))
+    state=tmp_path/'state.json'
+    result=publish_cycle(source,state,api,3,cases_per_group=2)
+    assert result['last_batch_count']==3
+    assert result['last_batch_counts_by_group']=={'suite/model/vision-agent':2,'second/model/vision-agent':1}
+    assert result['cursor']==2
+    result=publish_cycle(source,state,api,3,cases_per_group=2)
+    assert result['last_batch_counts_by_group']=={'third/model/vision-agent':2,'suite/model/vision-agent':1}
+    for _ in range(4):publish_cycle(source,state,api,3,cases_per_group=2)
+    details=[op.path_in_repo for ops in calls for op in ops if op.path_in_repo.startswith('live/')]
+    assert len(details)==len(set(details))==9
+    assert len(json.loads(state.read_text())['ready'])==9
+
+
+def test_nonpositive_ordinary_group_limit_rejected(tmp_path):
+    source,_=fixture(tmp_path)
+    with pytest.raises(ValueError,match='per-group'):
+        publish_cycle(source,tmp_path/'state.json',SimpleNamespace(),cases_per_group=0)

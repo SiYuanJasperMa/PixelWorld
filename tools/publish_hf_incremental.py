@@ -87,11 +87,13 @@ def package_case(source, relative):
             'detail': json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode()}
 
 
-def publish_cycle(source, state_path, api, batch_size=2, *, priority_groups=(), priority_cases_per_group=8):
+def publish_cycle(source, state_path, api, batch_size=2, *, priority_groups=(), priority_cases_per_group=8,
+                  cases_per_group=1):
     from huggingface_hub import CommitOperationAdd
     state = read(state_path)
     if batch_size<1:raise ValueError('Positive publication batch size required')
     if priority_cases_per_group<1:raise ValueError('Positive priority group batch size required')
+    if cases_per_group<1:raise ValueError('Positive per-group publication limit required')
     ready = state.setdefault('ready', {})
     catalogue = read(source / 'catalogue.json')
     groups = catalogue.get('groups', [])
@@ -108,7 +110,7 @@ def publish_cycle(source, state_path, api, batch_size=2, *, priority_groups=(), 
     for group in ordered_groups:
         checked += 1
         priority=delivery_priority and str(Path(group['path']).parent) in priority_groups
-        group_limit=priority_cases_per_group if priority else 1
+        group_limit=priority_cases_per_group if priority else cases_per_group
         group_selected=0
         index = read(source / group['path'])
         histories = index.get('cases') or {}
@@ -188,11 +190,13 @@ if __name__ == '__main__':
     parser.add_argument('--token-file', type=Path, required=True)
     parser.add_argument('--interval', type=int, default=60)
     parser.add_argument('--batch-size',type=int,default=2)
+    parser.add_argument('--cases-per-group',type=int,default=1,
+                        help='Ready records per ordinary group, within the overall batch limit')
     parser.add_argument('--priority-group',action='append',default=[],
                         help='Exact suite/model/track group to batch on accepted-delivery rounds')
     parser.add_argument('--priority-cases-per-group',type=int,default=8)
     args = parser.parse_args()
-    if args.batch_size<1 or args.priority_cases_per_group<1:
+    if args.batch_size<1 or args.priority_cases_per_group<1 or args.cases_per_group<1:
         parser.error('Publication batch sizes must be positive')
     import os
     os.environ['HF_HUB_DISABLE_XET'] = '1'
@@ -205,7 +209,8 @@ if __name__ == '__main__':
             try:
                 result = publish_cycle(args.source, args.state, api,args.batch_size,
                                        priority_groups=args.priority_group,
-                                       priority_cases_per_group=args.priority_cases_per_group)
+                                       priority_cases_per_group=args.priority_cases_per_group,
+                                       cases_per_group=args.cases_per_group)
                 print(json.dumps({'checked_unix': result.get('checked_unix'),
                                   'ready_details': len(result.get('ready', {})),
                                   'uploaded_this_cycle': result.get('last_batch_count',0),

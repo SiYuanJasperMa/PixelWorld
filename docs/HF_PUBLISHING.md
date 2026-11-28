@@ -144,6 +144,25 @@ group rotation, including failed traces. Missing previews still wait; the flags
 do not generate videos, change accepted-run selection or bypass trace export.
 Without priority groups, the existing upload rotation is unchanged.
 
+For a large backlog across the current experiment groups, increase the ordinary
+per-group limit as well as the total batch size:
+
+```bash
+python -m tools.publish_hf_incremental \
+  --source "$PUBLICATION_SOURCE" \
+  --state "$BUNDLE/state/hf_incremental.json" \
+  --token-file "$HF_TOKEN_FILE" \
+  --batch-size 64 --cases-per-group 8 --interval 60
+```
+
+The default remains one record per ordinary group. With `--cases-per-group 8`,
+each visited group may contribute up to eight ready records; the global batch
+cap, group cursor, alternating accepted/history rounds and matching upload
+receipts still apply. Missing media and traces continue to wait. This changes
+upload scheduling only; it never calls a generator or changes run selection.
+Use writable durable storage for the upload cache, and change a running service
+only after its current commit receipt has been saved and it is idle.
+
 Set `PIXELWORLD_PERSIST_STORAGE_WAIT=1` for unattended publication on shared
 cloud storage. If saving an acknowledged Hub commit hits quota or a temporary
 read-only mount, the uploader waits to persist the same receipt instead of
