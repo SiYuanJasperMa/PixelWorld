@@ -18,6 +18,19 @@ def source_digest(web_root, main_status):
     value = hashlib.sha256()
     for path in paths:
         snapshot = json.loads(path.read_text())
+        if path == main_status:
+            snapshot = {'protocol': snapshot.get('protocol'), 'models': {
+                model: {benchmark: {key: cell.get(key) for key in ('score', 'scored', 'expected', 'counts')}
+                        for benchmark, cell in cells.items()}
+                for model, cells in snapshot.get('models', {}).items()}}
+        elif path == analysis:
+            snapshot = {'conditions': [{
+                'id': condition['id'], 'cases': condition.get('cases'), 'track': condition.get('track'),
+                'models': [{'key': model['key'], 'complete': model.get('complete'), 'total': model.get('total'),
+                            'evaluation': {key: (model.get('evaluation') or {}).get(key)
+                                           for key in ('full_scope_scored', 'metrics')}}
+                           for model in condition.get('models', [])]}
+                for condition in snapshot.get('conditions', [])]}
         # Poll timestamps alone do not change a measured point. Keep counters,
         # scores, usage, prices and provenance in the source identity.
         snapshot = {key: item for key, item in snapshot.items()

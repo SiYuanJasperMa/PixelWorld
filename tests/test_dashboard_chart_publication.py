@@ -36,17 +36,24 @@ def test_cost_plot_poll_timestamps_do_not_republish_but_new_results_do(tmp_path)
     costs = web / 'cost_effect_progress.json'
     analysis = web / 'analysis_progress.json'
     costs.write_text(json.dumps({'updated_at': 1, 'rows': [{'cost': 0.5}]}))
-    main.write_text(json.dumps({'updated_utc': 'old', 'models': {'sol': {'score': 0.7}}}))
-    analysis.write_text(json.dumps({'updated_utc': 'old', 'complete': 197}))
+    def main_snapshot(time, score=0.7, uploaded=0):
+        return {'updated_utc': time, 'models': {'sol': {'physics_iq': {'score': score, 'scored': 198}}},
+                'publication_coverage': {'updated_utc': time, 'uploaded': uploaded}}
+    def analysis_snapshot(time, complete=197):
+        return {'updated_utc': time, 'conditions': [{'id': 'text', 'updated_utc': time,
+                'models': [{'key': 'sol', 'complete': complete, 'total': 198,
+                            'evaluation': {'full_scope_scored': complete == 198, 'metrics': {'Verified': 40}}}]}]}
+    main.write_text(json.dumps(main_snapshot('old')))
+    analysis.write_text(json.dumps(analysis_snapshot('old')))
     original = cost_publisher.source_digest(web, main)
     costs.write_text(json.dumps({'updated_at': 2, 'rows': [{'cost': 0.5}]}))
-    main.write_text(json.dumps({'updated_utc': 'new', 'models': {'sol': {'score': 0.7}}}))
-    analysis.write_text(json.dumps({'updated_utc': 'new', 'complete': 197}))
+    main.write_text(json.dumps(main_snapshot('new', uploaded=64)))
+    analysis.write_text(json.dumps(analysis_snapshot('new')))
     assert cost_publisher.source_digest(web, main) == original
-    analysis.write_text(json.dumps({'updated_utc': 'new', 'complete': 198}))
+    analysis.write_text(json.dumps(analysis_snapshot('new', complete=198)))
     completed = cost_publisher.source_digest(web, main)
     assert completed != original
-    main.write_text(json.dumps({'updated_utc': 'new', 'models': {'sol': {'score': 0.8}}}))
+    main.write_text(json.dumps(main_snapshot('new', score=0.8)))
     assert cost_publisher.source_digest(web, main) != completed
 
 
