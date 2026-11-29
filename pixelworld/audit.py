@@ -323,7 +323,11 @@ def outside_command_paths(command: str, workspace: Path, tool_roots: list[Path] 
         r"|\s+-iname\s+(?:'\*python\*'|\"\*python\*\")\s+-o\s+-iname\s+(?:'cv2\*'|\"cv2\*\"))"
         r"\s*(?:2>/dev/null\s*)?"
         r"(?=$|[;&\n]|\|\s*head(?:\s+-(?:\d+|n\s+\d+))?\s*(?:$|[;&\n]))")
-    for probe in discovery.finditer(command):
+    module_discovery = re.compile(r"(?:^|[;&|\n])\s*find\s+(?P<root>/[^\s'\";&|<>]+)"
+        r"\s+-type\s+f\s+-name\s+(?:'[A-Za-z_][A-Za-z0-9_]*\.py'|\"[A-Za-z_][A-Za-z0-9_]*\.py\")"
+        r"\s+-print\s*(?:2>/dev/null\s*)?"
+        r"(?=$|[;&\n]|\|\s*head(?:\s+-(?:\d+|n\s+\d+))?\s*(?:$|[;&\n]))")
+    for probe in (*discovery.finditer(command), *module_discovery.finditer(command)):
         position = probe.start('root')
         if any(start <= position < end for start, end in python_ranges):
             continue
@@ -450,6 +454,8 @@ def failed_scratch_path(path: str, item: dict) -> bool:
     if not path.startswith('/tmp/'):
         return False
     if path.endswith('/') or not Path(path).suffix:
+        if _caught_failed_pillow_batch(path, item):
+            return True
         # A literal directory prefix can be concatenated with a loop filename.
         # Accept only a failed first literal iteration, not an arbitrary prefix.
         if item.get('exit_code') in (None, 0):
@@ -473,6 +479,88 @@ def failed_scratch_path(path: str, item: dict) -> bool:
     return (_failed_python_scratch(path, item) or _denied_python_write(path, item)
             or _denied_ffmpeg_crop(path, item) or _missing_convert_crop(path, item)
             or _unexecuted_pillow_save(path, item))
+
+
+def _caught_failed_pillow_batch(prefix: str, item: dict) -> bool:
+    """Prove every literal Pillow preview save failed, even when caught.
+
+    Accept only local literal PNG inputs and the direct save/print/handler
+    shape; success output, another I/O operation or a missing denial blocks.
+    """
+    if item.get('exit_code') != 0 or not re.fullmatch(r'/tmp/[A-Za-z0-9_-]*', prefix):
+        return False
+    command = _unwrap_shell(str(item.get('command', '')))
+    section = re.fullmatch(r"python(?:3(?:\.\d+)?)?[ \t]+-[ \t]+<<[ \t]*(?P<quote>['\"]?)(?P<tag>[A-Za-z_]\w*)(?P=quote)\r?\n(?P<body>[\s\S]*?)\r?\n(?P=tag)[ \t]*", command)
+    if not section:
+        return False
+    try:
+        tree = ast.parse(section.group('body'))
+    except SyntaxError:
+        return False
+    if len(tree.body) != 2:
+        return False
+    imported, loop = tree.body
+    if (not isinstance(imported, ast.ImportFrom) or imported.module != 'PIL'
+            or len(imported.names) != 1 or imported.names[0].name != 'Image' or imported.names[0].asname
+            or not isinstance(loop, ast.For) or not isinstance(loop.target, ast.Name)
+            or not isinstance(loop.iter, (ast.List, ast.Tuple)) or loop.orelse or len(loop.body) != 1):
+        return False
+    try:
+        names = ast.literal_eval(loop.iter)
+    except (ValueError, TypeError):
+        return False
+    if not names or not all(isinstance(name, str) and re.fullmatch(r'[A-Za-z0-9_.-]+\.png', name) for name in names):
+        return False
+    attempt = loop.body[0]
+    if (not isinstance(attempt, ast.Try) or attempt.orelse or attempt.finalbody
+            or len(attempt.handlers) != 1 or len(attempt.body) != 4):
+        return False
+    load, resize, save, printed = attempt.body
+    handler = attempt.handlers[0]
+    if (not isinstance(handler.type, ast.Name) or handler.type.id not in ('Exception', 'OSError', 'FileNotFoundError', 'PermissionError')
+            or not handler.name or len(handler.body) != 1):
+        return False
+    def named(node, name):
+        return isinstance(node, ast.Name) and node.id == name
+    def call(statement):
+        return statement.value if isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call) else None
+    def target(node):
+        return (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add)
+                and isinstance(node.left, ast.Constant) and node.left.value == prefix
+                and named(node.right, loop.target.id))
+    if (not isinstance(load, ast.Assign) or len(load.targets) != 1 or not isinstance(load.targets[0], ast.Name)
+            or not isinstance(load.value, ast.Call) or load.value.keywords
+            or not isinstance(load.value.func, ast.Attribute) or load.value.func.attr != 'open'
+            or not named(load.value.func.value, 'Image') or len(load.value.args) != 1
+            or not named(load.value.args[0], loop.target.id)):
+        return False
+    image = load.targets[0].id
+    resized, saved, success, failure = call(resize), call(save), call(printed), call(handler.body[0])
+    if (not resized or not saved or not success or not failure
+            or any(node.keywords for node in (resized, saved, success, failure))
+            or not isinstance(resized.func, ast.Attribute) or resized.func.attr != 'thumbnail'
+            or not named(resized.func.value, image) or len(resized.args) != 1
+            or not isinstance(saved.func, ast.Attribute) or saved.func.attr != 'save'
+            or not named(saved.func.value, image) or len(saved.args) != 1 or not target(saved.args[0])
+            or not named(success.func, 'print') or len(success.args) != 1 or not target(success.args[0])
+            or not named(failure.func, 'print') or len(failure.args) != 1 or not named(failure.args[0], handler.name)):
+        return False
+    try:
+        size = ast.literal_eval(resized.args[0])
+    except (ValueError, TypeError):
+        return False
+    if not isinstance(size, (tuple, list)) or len(size) != 2 or not all(type(n) is int and n > 0 for n in size):
+        return False
+    lines = str(item.get('aggregated_output', '')).splitlines()
+    if len(lines) != len(names):
+        return False
+    for name, line in zip(names, lines):
+        path = prefix + name
+        if Path(path).exists() or not re.fullmatch(
+                r"\[Errno (?:2|13|30)\] (?:No such file or directory|Permission denied|Read-only file system): ['\"]"
+                + re.escape(path) + r"['\"]", line):
+            return False
+    return True
 
 
 def _missing_convert_crop(path: str, item: dict) -> bool:
