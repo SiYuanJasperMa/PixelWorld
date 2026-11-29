@@ -1,5 +1,8 @@
 # PixelWorld
 
+[WorldArena2 / PhyGround results and progress](https://huggingfriends-pixelworld-dashboard.static.hf.space/supplementary_results.html)
+are described in [the supplementary protocol and artifact guide](docs/SUPPLEMENTARY_RESULTS.md).
+
 PixelWorld evaluates coding agents that write runnable programs and directly
 output RGB video frames. The generation path uses no image/video generator,
 learned renderer, physics engine or reference continuation.
