@@ -589,7 +589,7 @@ def rbench_baseline_score(report, source):
     return (value - 1) / 4 if value is not None and 1 <= value <= 5 else None
 
 
-def appearance_scores(report):
+def appearance_scores(report, extra_models=()):
     from tools.evaluate_video_photographic_gpt61 import RUBRIC_SHA256, VERSION
 
     if (report.get('phase'),report.get('judge'),report.get('version'),report.get('rubric_sha256')) != (
@@ -598,7 +598,7 @@ def appearance_scores(report):
     if report.get('completed_calls') != report.get('expected_calls'):
         return {}
     scope = {value[0]:(key,value[1]) for key,value in BENCHMARKS.items()}
-    models = set(ROSTER) | {'seedance25-v1','minimax-h3-local','minimax-h3-official-pe',
+    models = set(ROSTER) | set(extra_models) | {'seedance25-v1','minimax-h3-local','minimax-h3-official-pe',
                            'seedance25','seedance25_seed0','seedance25_seed1','seedance25_seed2','pcve-source'}
     results = {}
     for row in report.get('cohorts',[]):
@@ -619,10 +619,10 @@ def appearance_scores(report):
     return results
 
 
-def merged_appearance_scores(original, supplements):
-    result = appearance_scores(original)
+def merged_appearance_scores(original, supplements, extra_models=()):
+    result = appearance_scores(original, extra_models)
     for report in supplements:
-        current = appearance_scores(report)
+        current = appearance_scores(report, extra_models)
         for model, cells in current.items():
             for benchmark, entry in cells.items():
                 prior = result.setdefault(model, {}).get(benchmark)
@@ -820,11 +820,17 @@ def build(nightly, publication):
         native_rbench['scored'], native_rbench['score'] = rbench_score(rbench, 'gpt62-astra-native')
     quality_sources = read(evaluation/'current_quality_sources.json')
     supplemental_quality = [read(Path(path)) for path in quality_sources.get('appearance_reports', []) if isinstance(path,str)]
+    from tools.collaborator_main_status import project as project_collaborators
+    collaborator_rows, collaborator_labels = project_collaborators(read(nightly/'collaborator_main_status.json'))
+    if set(rows) & set(collaborator_rows):
+        raise ValueError('Collaborator import cannot replace an existing native cohort')
+    rows.update(collaborator_rows)
     return {'protocol': 'pixelworld-main-suite-20261124', 'updated_utc': utc_now(), 'models': rows,
+            'collaborator_labels': collaborator_labels,
             'references': references,
             'harness_progress': harness_progress(nightly/'controlled_harness_matrix'),
             'photographic_progress': {key: photo.get(key) for key in ('completed_calls', 'expected_calls')},
-            'photographic_scores': merged_appearance_scores(photo, supplemental_quality),
+            'photographic_scores': merged_appearance_scores(photo, supplemental_quality, collaborator_labels),
             'photographic_judge': JUDGE, 'publication_coverage': upload_coverage,
             'baseline_rechecks': baseline_rechecks,
             'native_main_smoke': native,
@@ -883,8 +889,8 @@ def render(status):
         count, total = row['counts'], row['expected']
         _, _, href = HEADER[key]
         progress = f"<b>已处理 {count['complete']+count['exhausted']} / {total}</b>"
-        viewer = viewer_href(key, model)
-        detail = f'{href}?model={quote(model)}' if href else viewer
+        viewer = row.get('viewer_href') if row.get('collaborator') else viewer_href(key, model)
+        detail = viewer if row.get('collaborator') else f'{href}?model={quote(model)}' if href else viewer
         progress = f'<a href="{detail}">{progress}</a>'
         if row['score'] is None:
             evaluation = f"评分 {row['scored']} / {total}"
@@ -893,10 +899,12 @@ def render(status):
         recent = row.get('last_delivery_utc')
         last = (f'<time datetime="{escape(recent)}">{escape(recent)}</time>' if recent else
                 '交付时间待同步' if count['complete'] else '尚无交付')
-        pending_label = '待补齐（额度审核）' if model == 'gpt62-astra-native' else '待生成'
-        return (f'<td>{progress}{generation_bar(count,total)}<div class="small">{generation_phase(count,total)}</div>'
+        pending_label = '合作者未提供' if row.get('collaborator') and not row.get('provided') else '待补齐（额度审核）' if model == 'gpt62-astra-native' else '待生成'
+        phase = '合作者未提供' if row.get('collaborator') and not row.get('provided') else generation_phase(count,total)
+        effort = f' · {escape(row["reasoning_effort"])}' if row.get('collaborator') and row.get('reasoning_effort') else ''
+        return (f'<td>{progress}{generation_bar(count,total)}<div class="small">{phase}</div>'
                 f'<div class="small muted">成功 {count["complete"]} · 确认失败 {count["exhausted"]}<br>{count["running"]} 运行 · {count["pending"]} {pending_label}</div>'
-                f'<div>{evaluation}</div><div class="small muted">最近交付：{last}</div>'
+                f'<div>{evaluation}{effort}</div><div class="small muted">最近交付：{last}</div>'
                 f'<a class="small" href="{viewer}">视频与 Trace →</a></td>')
 
     def baseline_cell(scores, key):
@@ -912,15 +920,17 @@ def render(status):
     rows = ''.join(f'<tr class="baseline"><th>{baseline_labels[model]}<br><span class="small muted">VideoGen baseline</span></th>' +
                    ''.join(baseline_cell(scores, k) for k in HEADER) + '</tr>'
                    for model, scores in status.get('references', {}).items())
-    model_order = sorted((m for m in status['models'] if m in ROSTER), key=lambda model: model != 'gpt62-astra-native')
+    collaborator_labels = status.get('collaborator_labels', {})
+    model_labels = {**LABELS, **collaborator_labels}
+    model_order = sorted((m for m in status['models'] if m in ROSTER or m in collaborator_labels), key=lambda model: model != 'gpt62-astra-native')
     rows += ''.join((f'<tr class="native-row"><th>{LABELS[model]}<br><span class="small muted">Codex 0.172.0 · high · default</span></th>'
-                     if model == 'gpt62-astra-native' else f'<tr><th>{LABELS[model]}</th>')
+                     if model == 'gpt62-astra-native' else f'<tr><th>{escape(model_labels[model])}</th>')
                     + ''.join(cell(status['models'][model][k], k, model) for k in HEADER) + '</tr>'
                     for model in model_order)
-    fvd_rows = ''.join(f'<tr><th>{LABELS[model]}</th>' + ''.join(
+    fvd_rows = ''.join(f'<tr><th>{escape(model_labels[model])}</th>' + ''.join(
         '<td>—</td>' if cells[k].get('fvd') is None else f'<td>{cells[k]["fvd"]:.2f}</td>'
         for k in ('physics_iq', 'pcve')) + '</tr>' for model, cells in status['models'].items()
-        if model in ROSTER and any(cells[k].get('fvd') is not None for k in ('physics_iq', 'pcve')))
+        if model in model_labels and any(cells[k].get('fvd') is not None for k in ('physics_iq', 'pcve')))
     def harness_cell(entry):
         if not entry:
             return '<td>—</td>'
@@ -958,7 +968,7 @@ def render(status):
             label += f" · {row['no_evidence']} 次无法评分"
         return f'<td>{value}<br><span class="small muted">{label}</span></td>'
 
-    labels = {**LABELS,'seedance25-v1':'Seedance 2.5','minimax-h3-local':'MiniMax H3 · 本地',
+    labels = {**model_labels,'seedance25-v1':'Seedance 2.5','minimax-h3-local':'MiniMax H3 · 本地',
               'minimax-h3-official-pe':'MiniMax H3 · 本地官方推理 + PE','seedance25':'Seedance 2.5',
               'seedance25_seed0':'Seedance 2.5 · Seed 0','seedance25_seed1':'Seedance 2.5 · Seed 1',
               'seedance25_seed2':'Seedance 2.5 · Seed 2','pcve-source':'PCVE · 编辑前 Source'}

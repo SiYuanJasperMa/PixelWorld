@@ -48,6 +48,9 @@ def payload(status):
     stylesheet = assets/'results_browser.css'
     if stylesheet.exists():
         files[stylesheet.name] = stylesheet.read_text()
+    collaborator_browser = assets/'collaborator_results.html'
+    if collaborator_browser.exists():
+        files[collaborator_browser.name] = collaborator_browser.read_text()
     files = {name: canonicalize_code_links(body) for name, body in files.items()}
     if any(PRIVATE.search(body) for body in files.values()):
         raise ValueError('Dashboard snapshot contains private data')

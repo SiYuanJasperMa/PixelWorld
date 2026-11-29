@@ -47,6 +47,7 @@ README.md                                  dataset entry point
 metadata/protocol.json                     protocol provenance
 metadata/experiment_index.json             current suite/model/analysis index
 metadata/main_suite_status.json            current main-suite snapshot
+metadata/collaborator_results.json         admitted collaborator videos/profiles
 metadata/publication_coverage.json         current hashes vs upload receipts
 dashboard/index.html                       HTML paired with the main snapshot
 live/catalogue.json                        live case/group progress
@@ -61,6 +62,12 @@ data/                                      retained bulk snapshots
 traces/                                    legacy benchmark/model archives
 baselines/                                 baseline evidence
 ```
+
+Native collaborator exports have separate namespaces and an explicit admission
+record. See [collaborator result import](COLLABORATOR_RESULT_IMPORT.md) for
+full-scope score checks, Physics-IQ units, profile selection and preview-only
+limitations. `collaborator_results.html` reads the public dataset index and
+keeps generation completion separate from acknowledged video uploads.
 
 Use the detail path recorded in the index: the case basename can identify an
 attempt. Each closed case keeps its manifest, recorded usage, cleaned tool

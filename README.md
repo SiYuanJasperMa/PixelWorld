@@ -15,6 +15,11 @@ exact run/video/evaluation paths, current pause decisions and recovery commands.
 Use `python -m tools.ops.status --map runtime.local.json` for a read-only status
 report. These local files are private and ignored by Git.
 
+For incoming native Claude/Kimi/Qwen exports, follow
+[collaborator result import](docs/COLLABORATOR_RESULT_IMPORT.md). Imported
+profiles retain their own harness and media provenance; their video and trace
+browser reads the same public HF dataset as the main dashboard.
+
 ## Main experiments
 
 | Benchmark | Task | Full scope | Main setting | Physical score |
