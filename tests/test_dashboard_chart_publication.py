@@ -1,7 +1,9 @@
 import sys
+import json
 from types import SimpleNamespace
 
 from tools import watch_dashboard_publication as publisher
+from tools import watch_cost_score_plots as cost_publisher
 
 
 def test_frontend_publication_includes_svg_and_downloadable_png(tmp_path, monkeypatch):
@@ -26,3 +28,50 @@ def test_frontend_publication_includes_svg_and_downloadable_png(tmp_path, monkey
     # The main-suite publisher owns index.html; the legacy producer owns charts.
     assert {item.path_in_repo for item in operations} == {'charts/pcve_scale.svg', 'charts/pcve_scale.png'}
     assert b'updated score chart' in next(item.path_or_fileobj for item in operations if item.path_in_repo.endswith('.svg'))
+
+
+def test_cost_plot_poll_timestamps_do_not_republish_but_new_results_do(tmp_path):
+    web = tmp_path / 'web'; web.mkdir()
+    main = tmp_path / 'main.json'
+    costs = web / 'cost_effect_progress.json'
+    analysis = web / 'analysis_progress.json'
+    costs.write_text(json.dumps({'updated_at': 1, 'rows': [{'cost': 0.5}]}))
+    main.write_text(json.dumps({'updated_utc': 'old', 'models': {'sol': {'score': 0.7}}}))
+    analysis.write_text(json.dumps({'updated_utc': 'old', 'complete': 197}))
+    original = cost_publisher.source_digest(web, main)
+    costs.write_text(json.dumps({'updated_at': 2, 'rows': [{'cost': 0.5}]}))
+    main.write_text(json.dumps({'updated_utc': 'new', 'models': {'sol': {'score': 0.7}}}))
+    analysis.write_text(json.dumps({'updated_utc': 'new', 'complete': 197}))
+    assert cost_publisher.source_digest(web, main) == original
+    analysis.write_text(json.dumps({'updated_utc': 'new', 'complete': 198}))
+    completed = cost_publisher.source_digest(web, main)
+    assert completed != original
+    main.write_text(json.dumps({'updated_utc': 'new', 'models': {'sol': {'score': 0.8}}}))
+    assert cost_publisher.source_digest(web, main) != completed
+
+
+def test_cost_plot_both_repositories_use_shared_commit_budget(tmp_path, monkeypatch):
+    web = tmp_path / 'web'; web.mkdir()
+    charts = web / 'cost_score_charts'; charts.mkdir()
+    for name in ['cost_score_plots.html', 'cost_effects.html']:
+        (web / name).write_text('<body>measured scores</body>')
+    (charts / 'plot.svg').write_text('<svg/>')
+    token = tmp_path / 'token'; token.write_text('test-credential')
+    calls = []
+    monkeypatch.setattr(sys, 'argv', ['watch', '--web-root', str(web), '--main-status', str(tmp_path / 'main.json'),
+                                     '--token-file', str(token)])
+    monkeypatch.setitem(sys.modules, 'huggingface_hub', SimpleNamespace(
+        HfApi=lambda **kwargs: SimpleNamespace(),
+        CommitOperationAdd=lambda **kwargs: SimpleNamespace(**kwargs)))
+    monkeypatch.setattr(cost_publisher, 'source_digest', lambda *args: 'measured-change')
+    monkeypatch.setattr(cost_publisher, 'build', lambda *args: {'rows': [1]})
+    def coordinated_commit(api, **kwargs):
+        calls.append((kwargs['repo_id'], kwargs['repo_type']))
+        return SimpleNamespace(oid='fixture-commit')
+    monkeypatch.setattr(cost_publisher, 'commit', coordinated_commit)
+    class FinishedIteration(BaseException): pass
+    def stop(_): raise FinishedIteration()
+    monkeypatch.setattr(cost_publisher.time, 'sleep', stop)
+    import pytest
+    with pytest.raises(FinishedIteration): cost_publisher.main()
+    assert calls == [('HuggingFriends/PixelWorld-dashboard', 'space'), ('HuggingFriends/PixelWorld', 'dataset')]

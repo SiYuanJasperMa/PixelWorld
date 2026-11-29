@@ -255,6 +255,10 @@ successful HF upload does not establish that a public URL is fresh: fetch the
 public JSON and HTML, compare timestamps/commits, and test a case/video link.
 Open tabs refresh HF every 60 seconds. See [publishing commands](HF_PUBLISHING.md).
 
+The cost-score plot watcher publishes when measured scores, coverage, usage,
+prices or provenance change. Poll timestamps alone do not rebuild charts.
+Its dataset and Space commits share the HF commit budget with other publishers.
+
 External snapshot observers receive the launching supervisor PID and exit when
 that parent disappears. Runner cleanup also reaps the observer if storage
 cannot create its stop marker, while retaining the storage error. Recovering

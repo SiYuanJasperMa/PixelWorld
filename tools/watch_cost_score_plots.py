@@ -2,10 +2,12 @@
 from __future__ import annotations
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import time
 
 from tools.build_cost_score_plots import build
+from tools.hf_commit_budget import commit
 
 
 def source_digest(web_root, main_status):
@@ -15,7 +17,13 @@ def source_digest(web_root, main_status):
         paths.append(analysis)
     value = hashlib.sha256()
     for path in paths:
-        value.update(path.name.encode() + b'\0' + path.read_bytes() + b'\0')
+        snapshot = json.loads(path.read_text())
+        # Poll timestamps alone do not change a measured point. Keep counters,
+        # scores, usage, prices and provenance in the source identity.
+        snapshot = {key: item for key, item in snapshot.items()
+                    if key not in ('updated_at', 'updated_utc')}
+        body = json.dumps(snapshot, sort_keys=True, separators=(',', ':')).encode()
+        value.update(path.name.encode() + b'\0' + body + b'\0')
     return value.hexdigest()
 
 
@@ -44,9 +52,9 @@ def main():
                     if path.suffix in ('.json', '.html', '.svg') and any(x in body for x in (b'/mnt/', b'/home/tiger/', b'hf_', b'ghp_')):
                         raise ValueError('Private data in chart publication')
                     operations.append(CommitOperationAdd(path_in_repo=path.relative_to(args.web_root).as_posix(), path_or_fileobj=body))
-                receipt = api.create_commit('HuggingFriends/PixelWorld-dashboard', repo_type='space',
+                receipt = commit(api, repo_id='HuggingFriends/PixelWorld-dashboard', repo_type='space',
                     operations=operations, commit_message='Refresh measured cost-score plots and analysis settings')
-                api.create_commit('HuggingFriends/PixelWorld', repo_type='dataset', operations=[
+                commit(api, repo_id='HuggingFriends/PixelWorld', repo_type='dataset', operations=[
                     CommitOperationAdd(path_in_repo='dashboard/' + p.relative_to(args.web_root).as_posix(), path_or_fileobj=p.read_bytes()) for p in files],
                     commit_message='Archive measured cost-score plot snapshot')
                 previous = digest
