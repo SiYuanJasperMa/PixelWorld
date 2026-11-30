@@ -146,6 +146,13 @@ def recover(run: Path, *, apply=False, original_run: Path | None = None) -> dict
         if alias_projection:
             m['audit_revalidation']['workspace_alias_projection'] = alias_projection
         atomic_json(logs/'validation.json',result);atomic_json(path,m);row['applied']=True
+        from pixelworld.recording import refresh_audit_recovered_status
+        try:
+            row['recording_status_refresh'] = refresh_audit_recovered_status(run)
+        except (OSError, ValueError, KeyError) as error:
+            # A derived export failure must not erase the verified delivery or
+            # spend another model attempt. Original records remain available.
+            row['recording_status_refresh'] = {'status': 'deferred', 'reason': str(error)}
     return row
 
 

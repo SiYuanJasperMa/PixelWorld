@@ -10,6 +10,7 @@ from collections import Counter
 import datetime as dt
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 
@@ -43,6 +44,66 @@ def _jsonl(path):
 
 def _write_jsonl(path, rows):
     path.write_text(''.join(json.dumps(row, ensure_ascii=False) + '\n' for row in rows))
+
+def refresh_audit_recovered_status(run: Path) -> dict:
+    """Refresh only derived status flags after an independently verified recovery."""
+    run = run.resolve()
+    manifest_path, index_path = run/'run_manifest.json', run/'recording/index.json'
+    if not index_path.is_file():
+        return {'status': 'recording_index_unavailable'}
+    manifest_bytes, index_bytes = manifest_path.read_bytes(), index_path.read_bytes()
+    manifest, index = json.loads(manifest_bytes), json.loads(index_bytes)
+    proof = manifest.get('audit_revalidation') or {}
+    hashes = proof.get('source_hashes') or {}
+    if (manifest.get('status') != 'complete' or not manifest.get('validation', {}).get('pass')
+            or proof.get('pixels_or_code_changed') is not False
+            or not all(hashes.get(name) and hashes[name] == manifest.get(field)
+                       for name, field in [('generate.py', 'generate_sha256'), ('pixels.npz', 'pixels_sha256')])):
+        return {'status': 'not_a_verified_audit_recovery'}
+    if index.get('schema') != SCHEMA or any(index.get('provenance', {}).get(key) != manifest.get(key)
+                                          for key in ('model_key', 'case_id', 'track')):
+        raise ValueError('Recording index belongs to a different run')
+    raw_path = (index_path.parent/index['raw_rollout']).resolve()
+    if run not in raw_path.parents or sha256(raw_path) != index.get('raw_rollout_sha256'):
+        raise ValueError('Original recorded rollout changed; derived status retained')
+    issues = index.get('completeness_issues')
+    if not isinstance(issues, list) or any(not isinstance(v, str) for v in issues):
+        raise ValueError('Recording completeness flags are malformed')
+    stale = {'generation_or_audit_not_passed'}
+    if (not manifest.get('stop_reason') and not manifest.get('watchdog')
+            and 'turn.completed' in manifest.get('validation', {}).get('terminal_events', [])):
+        stale.add('interrupted_trajectory')
+    removed = [v for v in issues if v in stale]
+    index.update(status='complete', stop_reason=manifest.get('stop_reason'),
+                 completeness_issues=[v for v in issues if v not in stale], training_ready=False)
+    index['sft_full_trajectory_candidate'] = not index['completeness_issues']
+    summary = {k:index[k] for k in ('schema', 'sft_full_trajectory_candidate', 'training_ready',
+                                  'completeness_issues', 'api_usage_records', 'conversation_event_count', 'candidate_count')}
+    if json.loads(index_bytes) == index and manifest.get('recording_bundle') == summary:
+        return {'status': 'unchanged'}
+    logs = run/'logs'
+    index_backup = logs/('recording_index_before_status_refresh_'+hashlib.sha256(index_bytes).hexdigest()[:16]+'.json')
+    manifest_backup = logs/('run_manifest_before_recording_status_refresh_'+hashlib.sha256(manifest_bytes).hexdigest()[:16]+'.json')
+    for path, data in ((index_backup, index_bytes), (manifest_backup, manifest_bytes)):
+        if not path.exists():
+            with path.open('xb') as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+        if path.read_bytes() != data:
+            raise ValueError('A different recording status backup already exists')
+    if manifest_path.read_bytes() != manifest_bytes or index_path.read_bytes() != index_bytes:
+        raise ValueError('Recording producer changed during status refresh')
+    atomic_json(index_path, index)
+    refresh = {'status': 'refreshed', 'removed_stale_flags': removed,
+               'original_index': str(index_backup.relative_to(run)),
+               'original_index_sha256': hashlib.sha256(index_bytes).hexdigest(),
+               'original_manifest': str(manifest_backup.relative_to(run)),
+               'raw_rollout_changed': False, 'code_or_pixels_changed': False,
+               'training_ready_granted': False}
+    manifest.update(recording_bundle=summary, recording_status_refresh=refresh)
+    atomic_json(manifest_path, manifest)
+    return refresh
 
 
 def _recorded_archives(run: Path):
