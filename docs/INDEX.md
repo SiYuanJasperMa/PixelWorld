@@ -6,6 +6,9 @@ Results: https://huggingfriends-pixelworld-dashboard.static.hf.space/index.html
 
 ## Start here
 
+For manuscript work, start with [the paper-writing handoff](PAPER_WRITER_HANDOFF.md).
+It links one downloadable writing bundle and indexed full native records.
+
 [Experiment runbook](EXPERIMENT_RUNBOOK.md) covers main/analysis experiments,
 physical evaluation, FVD, subjective quality, video/record storage, progress,
 publication and cleanup. On the owner's machine, repository-root

@@ -16,6 +16,13 @@ tags:
 [Code and current protocol](https://github.com/SiYuanJasperMa/PixelWorld) ·
 [Upload guide](https://github.com/SiYuanJasperMa/PixelWorld/blob/main/docs/HF_PUBLISHING.md)
 
+**Writing and review:** [Paper-writing handoff](https://github.com/SiYuanJasperMa/PixelWorld/blob/main/docs/PAPER_WRITER_HANDOFF.md)
+and [downloadable writing release](paper_writing/pixelworld-paper-20261130/README.md).
+The release contains ICML manuscript sources/PDF, main and analysis results,
+qualitative panels, per-run token indices, and verified links to available full
+native conversations and recovered text archives. Read its coverage report
+before interpreting record completeness.
+
 Coding agents write Python and emit RGB video frames directly. The current
 main suite contains Physics-IQ Verified (198 I2V cases), RBench Common
 Manipulation (50 I2V cases), PhyGenBench (160 T2V prompts), and PCVE-RigidBench
@@ -54,6 +61,8 @@ Registration of this partial cohort does not claim a full benchmark score.
 | `data/`, `traces/` | Earlier compatible snapshots and aggregate trace bundles |
 | `baselines/` | Separately identified video-generation comparators |
 | `analyses/`, `analysis/` | Existing analysis artifacts, including retired conditions |
+
+| `paper_writing/pixelworld-paper-20261130/` | Frozen manuscript/result bundle, record indices, grouped full-text archives and coverage |
 
 ## Retained analysis suite
 

@@ -12,6 +12,10 @@ learned renderer, physics engine or reference continuation.
 [Videos and traces](https://huggingface.co/datasets/HuggingFriends/PixelWorld) ·
 [Documentation](docs/INDEX.md)
 
+**Paper writer/reviewer entry:** [Writing handoff](docs/PAPER_WRITER_HANDOFF.md)
+links the downloadable manuscript, main and analysis results, qualitative panels,
+and per-run input/output, token and native-trace indices on Hugging Face.
+
 **Agent/operator entry:** [Experiment runbook](docs/EXPERIMENT_RUNBOOK.md).
 On the owner's shared workspace, read `EXPERIMENT_HANDOFF.local.md` for the
 exact run/video/evaluation paths, current pause decisions and recovery commands.
