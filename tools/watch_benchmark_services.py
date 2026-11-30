@@ -133,8 +133,12 @@ def run(spec_path):
                     states[name] = {'phase':'stale','error':f'{type(exc).__name__}: {exc}'}
             else:
                 states[name] = {'phase':'active','pid':pid}
+        scope = spec.get('scope') or {
+            'service_names': [service['name'] for service in spec['services']],
+            'source': 'explicit_service_list',
+        }
         payload = {'pid':os.getpid(),'updated_at':time.time(),'services':states,
-                   'scope':spec['scope'],'generation_rules_modified':False,'config_reload_error':reload_error}
+                   'scope':scope,'generation_rules_modified':False,'config_reload_error':reload_error}
         temporary = root/'health.tmp'
         try:
             temporary.write_text(json.dumps(payload, indent=2)+'\n')
