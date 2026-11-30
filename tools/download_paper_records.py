@@ -33,7 +33,7 @@ def main():
     tasks={}
     for row in available:
         names=[row['benchmark'],row['model'],row['condition'],row['case'],f'attempt_{row["attempt"]:02d}']
-        if not all(safe.fullmatch(x) for x in names):raise ValueError('Unsafe record identity')
+        if not all(safe.fullmatch(x) and x not in ('.','..') for x in names):raise ValueError('Unsafe record identity')
         normal=bool(row.get('trace_available') and row.get('trace_url'))
         url=row['trace_url'] if normal else row['text_archive_url']
         if not url.startswith('https://huggingface.co/datasets/'):raise ValueError('Unexpected archive host')

@@ -22,6 +22,34 @@ The bundle contains:
 | `records/` | Per-run index, reported input/output tokens, immutable HF trace links and coverage/gap reports |
 | `qualitative/` | Fixed case panels and source/provenance records for examples |
 
+## Result-to-source map
+
+| Paper material | Frozen data in the writing ZIP | Evaluation / presentation instructions |
+|---|---|---|
+| Four-benchmark main table | `results/main_physical_scores.csv`, `manuscript/RESULTS_SNAPSHOT.json` | [Main protocol](MAIN_SUITE_20261124.md), `manuscript/appendix.tex` |
+| Text versus Vision | `results/text_vision_score_cost_tokens.csv` | Complete matched pairs; main Vision is reused; `manuscript/tables/text_vision_full.tex` |
+| Resolution, FPS, thinking | `results/resolution_fps_thinking_score_cost.csv` | Fixed-factor Physics-IQ conditions; `manuscript/tables/compute_settings_full.tex` |
+| API-equivalent cost | The two analysis CSVs above, `results/main_other_costs.csv` | `manuscript/ANALYSIS_TABLE_SNAPSHOT.json`, `manuscript/generate_analysis_tables.py` |
+| Photographic appearance | `results/appearance_analysis.json`, `results/video_quality_baselines.json`, `results/collaborator_all.json` | [Runbook evaluation section](EXPERIMENT_RUNBOOK.md#5-physical-evaluation-fvd-and-subjective-quality), exact rubric in `tools/evaluate_video_photographic_gpt61.py` |
+| Distribution FVD | `results/fvd_all.json`, baseline/collaborator JSONs above | Frozen benchmark-specific reference pools; source-relative PCVE quality FVD remains separate from official target FVD |
+| Per-run tokens and native conversations | `records/run_tokens.csv`, `records/accepted_run_records.jsonl`, collaborator/supplementary indices | `download_paper_records.py`, [recording contract](DATA_RECORDING_CONTRACT.md), coverage reports |
+| Qualitative evidence | `qualitative/`, `manuscript/figures/`, `manuscript/tables/qualitative_sources.tex` | Fixed cases and their recorded provenance; follow native trace/video links for further inspection |
+| Supplementary benchmark results | `results/supplementary_all.json`, `manuscript/RESULTS_SNAPSHOT.json` | [Supplementary protocols](SUPPLEMENTARY_RESULTS.md); full WorldArena EWM remains unavailable |
+
+Newly resumed experiments are separate from this frozen result release:
+GPT-6.0-Astra main completion, GPT-6.2-Sol Medium/Xhigh Physics-IQ controls,
+and [the official VBench-2.0 physical subset](VBENCH2_PHYSICS3_PROTOCOL.md).
+Kimi/Qwen intake and evaluation are in progress. Their unfinished scores do not
+replace the pending cells in the frozen manuscript. Medium versus Xhigh uses
+the same TRAEX route and harness; older mixed-route High results retain their
+own provenance and are not silently treated as an identical controlled setup.
+
+GitHub holds source and protocol documents. Hugging Face holds score data,
+manuscript snapshots, generated media and trace archives. The writing release
+freezes the data used by the current paper; the dashboard's live metadata may
+subsequently advance. Use `manifest.json` hashes and pinned record URLs for
+reproducible presentation. All result edits should name their source snapshot.
+
 The full native messages, model outputs, tool calls/returns and retained program
 revisions are in the indexed trace archives, rather than duplicated inside one
 large writing ZIP. They remain independently downloadable from the public HF
