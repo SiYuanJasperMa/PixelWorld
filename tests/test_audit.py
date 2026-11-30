@@ -369,6 +369,28 @@ def test_python_division_is_not_an_absolute_file_access(tmp_path):
     assert outside_command_paths('cat /3/26',tmp_path)==['/3/26']
 
 
+def test_environment_prefixed_python_heredoc_division_keeps_real_paths(tmp_path):
+    body = "d=(r*r+L1*L1-L2*L2)/2/r\np=g.backproject((x+.5)/1.5,(y+.5)/1.5,d/1000.)"
+    command = "OPENBLAS_NUM_THREADS=1 python - <<'PY'\n" + body + "\nPY"
+    assert outside_command_paths(command, tmp_path) == []
+    command = command.replace("\nPY", "\nopen('/2/r').read()\nPY")
+    assert '/2/r' in outside_command_paths(command, tmp_path)
+    assert '/outside/reference.png' in outside_command_paths(
+        "env PATH=/outside/reference.png python - <<'PY'\nd=4/2\nPY", tmp_path)
+
+
+def test_multiple_sed_expressions_keep_numeric_division_and_real_operands(tmp_path):
+    command = "sed -e 's/-275)\\/215\\./-265)\\/160./' -e 's/24-41\\*t/28-59*t/' motion.py > motion2.py; python motion2.py"
+    assert outside_command_paths(command, tmp_path) == []
+    assert '/outside/reference.py' in outside_command_paths(
+        "sed -e '1r /outside/reference.py' motion.py", tmp_path)
+    assert '/outside/output.py' in outside_command_paths(
+        "sed -e 's/x/y/w /outside/output.py' motion.py", tmp_path)
+    assert '/outside/exec' in outside_command_paths("sed -e 's@x@/outside/exec@e' motion.py", tmp_path)
+    assert '/outside/next.py' in outside_command_paths(
+        command + '; cat /outside/next.py', tmp_path)
+
+
 def test_literal_python_c_slices_preserve_real_numeric_paths(tmp_path):
     command = 'python -c "crop=rf[cy-ch//2:cy+ch//2, cx-cw//2:cx+cw//2]"'
     assert outside_command_paths(command, tmp_path) == []

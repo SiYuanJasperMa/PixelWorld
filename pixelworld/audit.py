@@ -122,7 +122,8 @@ def _python_sections(command: str, include_written: bool = False, *, compound: b
     written = r"cat\s*>>?\s*(?:'[^'\n]+\.py'|\"[^\"\n]+\.py\"|[^\s<>;'\"]+\.py)"
     prefix = f"(?:{executable}|{written})" if include_written else executable
     boundary=r"(?:^|[;&|])" if compound else r"^"
-    pattern = rf"(?m){boundary}[ \t]*{prefix}\s+<<\s*['\"]?(?P<tag>[A-Za-z_]\w*)['\"]?\s*\n"
+    assignments = r'''(?:[A-Za-z_]\w*=(?:'[^'\n]*'|"(?:\\.|[^"\\\n])*"|[^\s;&|]+)[ \t]+)*'''
+    pattern = rf"(?m){boundary}[ \t]*(?:env[ \t]+)?{assignments}{prefix}\s+<<\s*['\"]?(?P<tag>[A-Za-z_]\w*)['\"]?\s*\n"
     for header in re.finditer(pattern, command):
         tail = command[header.end():]
         end = re.search(r'(?m)^'+re.escape(header.group('tag'))+r'\s*$',tail)
@@ -193,12 +194,50 @@ _LITERAL_SED_EDITS = (
 )
 
 
+def _literal_sed_scripts(command: str):
+    """Locate literal script arguments, without treating following shell commands as sed."""
+    tokens = re.finditer(r'''(?P<word>'[^']*'|"(?:\\.|[^"\\])*"|[^\s;&|'"\n]+)|(?P<separator>[;&|\n])''', command)
+    first = True
+    active = False
+    want_script = False
+    have_script = False
+    skip_file = False
+    for token in tokens:
+        if token.group('separator'):
+            first, active, want_script, have_script, skip_file = True, False, False, False, False
+            continue
+        raw = token.group('word')
+        if first:
+            first = False
+            active = raw == 'sed' or raw.endswith('/sed')
+            continue
+        if not active:
+            continue
+        if skip_file:
+            skip_file = False
+            continue
+        if raw == '-f':
+            skip_file = True
+            continue
+        if raw == '-e':
+            want_script = True
+            continue
+        if raw.startswith('-'):
+            continue
+        if raw[:1] not in ("'", '"') or raw[-1:] != raw[:1]:
+            continue
+        if raw[0] == '"' and any(symbol in raw for symbol in ('$', '`')):
+            continue
+        if want_script or not have_script:
+            yield raw[1:-1], token.start() + 1
+            want_script, have_script = False, True
+
+
 def _sed_delimiter_positions(command: str) -> set[int]:
     """Mask syntax delimiters, retaining operands and real sed output paths."""
     positions=set()
-    pattern=re.compile(r"(?m)(?:^|[;&|])[ \t]*sed[ \t]+-i(?:[ \t]+-e)?[ \t]+'(?P<script>[^'\n]*)'")
-    for match in pattern.finditer(command):
-        script=match.group('script');base=match.start('script');i=0
+    for script, base in _literal_sed_scripts(command):
+        i=0
         def close(start, delimiter):
             p=start
             while p<len(script):
@@ -224,6 +263,17 @@ def _sed_delimiter_positions(command: str) -> set[int]:
                 first=i+1;delimiter=script[first];middle=close(first+1,delimiter)
                 last=close(middle+1,delimiter) if middle is not None else None
                 if last is not None:
+                    flags = re.match(r'[0-9gIpwe]*', script[last+1:]).group()
+                    if delimiter == '/' and 'e' not in flags:
+                        # Escaped numeric division inside a replacement is data,
+                        # not a path operand. Preserve root paths and executable
+                        # substitutions, including sed's e/r/w operations.
+                        for start, end in ((first+1, middle), (middle+1, last)):
+                            for p in range(start+1, end-1):
+                                if (script[p:p+2] == '\\/' and p+2 < end
+                                        and script[p+2].isdigit()
+                                        and (script[p-1].isalnum() or script[p-1] in ')]')):
+                                    positions.add(base+p+1)
                     delimiters.extend([first,middle,last]);i=last+1
                 else:break
             positions.update(base+p for p in delimiters)
