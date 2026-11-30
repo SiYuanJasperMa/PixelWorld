@@ -10,6 +10,23 @@ from tools import revalidate_audit_failures, watch_failed_retries
 from pixelworld.util import sha256
 
 
+@pytest.mark.parametrize('terminal,late_error,expected', [
+    ('turn.completed', False, None),
+    ('turn.completed', True, 'storage_infrastructure_failure'),
+    ('turn.failed', False, 'storage_infrastructure_failure'),
+    ('turn.aborted', False, 'storage_infrastructure_failure'),
+])
+def test_successful_terminal_resolves_only_prior_storage_retries(tmp_path, terminal, late_error, expected):
+    from pixelworld.runner import _provider_infra_failure
+    error = {'type': 'error', 'message': 'storage_backpressure: durable log buffer full; no upstream sampling started'}
+    events = [error, {'type': terminal}]
+    if late_error:
+        events.append(error)
+    path = tmp_path/'events.jsonl'
+    path.write_text('\n'.join(json.dumps(event) for event in events)+'\n')
+    assert _provider_infra_failure(path) == expected
+
+
 def make_cases(tmp_path):
     path = tmp_path / 'config.json'
     path.write_text(json.dumps({'inputs_root': 'inputs', 'runs_root': 'runs',

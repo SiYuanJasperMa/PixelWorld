@@ -11,15 +11,23 @@ import tempfile
 from pixelworld.audit import validate, _unwrap_shell, terminal_shutdown_verified
 from pixelworld.submission import safe_outputs
 from pixelworld.util import atomic_json, sha256, utc_now
+from pixelworld.runner import _provider_infra_failure
 
 
 def recover(run: Path, *, apply=False, original_run: Path | None = None) -> dict:
     run=run.resolve();path=run/'run_manifest.json';before=path.read_bytes();m=json.loads(before)
     old=m.get('validation') or {};row={'run':str(run),'eligible':False,'applied':False}
     exit_status = m.get('exit_status', old.get('exit_status'))
+    resolved_storage_retry = (
+        exit_status == 0 and old.get('infra_error') == 'storage_infrastructure_failure'
+        and m.get('stop_reason') == 'storage_infrastructure_failure'
+        and not m.get('watchdog')
+        and _provider_infra_failure(run/'logs/events.jsonl') is None
+        and 'turn.completed' in old.get('terminal_events', []))
     if (m.get('status')!='failed' or not old.get('outside_workspace_command_paths')
             or (exit_status != 0 and not terminal_shutdown_verified(run/'logs/events.jsonl', exit_status))
-            or old.get('infra_error') or m.get('stop_reason')
+            or (old.get('infra_error') and not resolved_storage_retry)
+            or (m.get('stop_reason') and not resolved_storage_retry)
             or type(old.get('planning_and_method_reports_required')) is not bool):
         return row
     workspace=run/'workspace';logs=run/'logs';spec=m.get('media_contract')
@@ -125,11 +133,16 @@ def recover(run: Path, *, apply=False, original_run: Path | None = None) -> dict
         saved=logs/'validation_before_audit_revalidation.json'
         if not saved.exists():atomic_json(saved,old)
         result={**old,**result,'track':m['track']}
+        if resolved_storage_retry:
+            result.pop('infra_error', None)
+            m['stop_reason'] = None
         m.update(status='complete',validation=result,retryable=False)
         m['audit_revalidation']={'schema':'pixelworld-static-audit-recovery-v1','checked_utc':utc_now(),
             'original_manifest':str(backup.relative_to(run)),'original_manifest_sha256':sha256(backup),
             'audit_source_sha256':sha256(Path(__file__).resolve().parents[1]/'pixelworld/audit.py'),
             'removed_false_paths':row['removed_flags'],'source_hashes':hashes,'pixels_or_code_changed':False}
+        if resolved_storage_retry:
+            m['audit_revalidation']['resolved_historical_storage_retry'] = True
         if alias_projection:
             m['audit_revalidation']['workspace_alias_projection'] = alias_projection
         atomic_json(logs/'validation.json',result);atomic_json(path,m);row['applied']=True

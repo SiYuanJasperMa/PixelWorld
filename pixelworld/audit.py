@@ -296,18 +296,21 @@ def _division_positions(body: str, *, embedded: bool = False) -> set[int]:
         start = offsets[token.start[0]-1] + token.start[1]
         if token.type == tokenize.OP and token.string in ('/', '//'):
             divisions.update(range(start, start + len(token.string)))
-        elif not embedded and token.type == tokenize.STRING and token.string.startswith(("'''", '"""')) and '\n' in token.string:
+        elif not embedded and token.type == tokenize.STRING:
             # Agents sometimes replace a block of generated Python with a
             # literal code block. Re-lex only an exact, parseable body so
             # actual path strings within that code remain subject to audit.
-            inner = token.string[3:-3]
+            quote = next((q for q in ("'''", '"""', "'", '"') if token.string.startswith(q)), None)
+            if quote is None:
+                continue
+            inner = token.string[len(quote):-len(quote)]
             try:
                 if ast.literal_eval(token.string) != inner:
                     continue
                 ast.parse(inner)
             except (SyntaxError, ValueError):
                 continue
-            divisions.update(start + 3 + index for index in _division_positions(inner, embedded=True))
+            divisions.update(start + len(quote) + index for index in _division_positions(inner, embedded=True))
     return divisions
 
 

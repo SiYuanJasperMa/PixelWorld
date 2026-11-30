@@ -368,6 +368,14 @@ def test_python_division_is_not_an_absolute_file_access(tmp_path):
     assert outside_command_paths("python - <<'PY'\nopen('/3/26').read()\nPY",tmp_path)==['/3/26']
     assert outside_command_paths('cat /3/26',tmp_path)==['/3/26']
 
+def test_single_line_python_replacement_division_keeps_real_path_literals(tmp_path):
+    command = "python - <<'PY'\ns=s.replace('out=np.zeros((H//2,W//2),np.uint8)', 'out=np.zeros((H//2,W//2),np.uint8)')\nPY"
+    assert outside_command_paths(command, tmp_path) == []
+    command = "python - <<'PY'\ns=s.replace('old', 'open(\"/outside/secret\").read()')\nPY"
+    assert '/outside/secret' in outside_command_paths(command, tmp_path)
+    command = "python - <<'PY'\nopen('/2,W//2').read()\nPY"
+    assert outside_command_paths(command, tmp_path) == ['/2,W//2']
+
 
 def test_environment_prefixed_python_heredoc_division_keeps_real_paths(tmp_path):
     body = "d=(r*r+L1*L1-L2*L2)/2/r\np=g.backproject((x+.5)/1.5,(y+.5)/1.5,d/1000.)"

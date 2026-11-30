@@ -259,6 +259,21 @@ def _provider_infra_failure(events: Path) -> str | None:
             text=stream.read().decode('utf-8',errors='replace')
     except OSError:
         return None
+    parsed = []
+    for line in text.splitlines():
+        try:
+            parsed.append(json.loads(line))
+        except ValueError:
+            continue
+    terminals = [(i, event) for i, event in enumerate(parsed)
+                 if event.get('type') in ('turn.completed', 'turn.failed')]
+    if terminals:
+        index, terminal = terminals[-1]
+        if (terminal.get('type') == 'turn.completed'
+                and not any(event.get('type') in ('error', 'turn.failed') for event in parsed[index+1:])):
+            # A recovered transport/storage retry is historical evidence, not
+            # a failure of the later genuinely completed native turn.
+            return None
     for line in text.splitlines():
         try:
             event = json.loads(line)
