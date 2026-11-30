@@ -4,6 +4,10 @@ Fill in the owner-provided fields and send this assignment with the exact
 release commit and frozen configs. Commands are in
 [ADD_MODEL_RUNBOOK.md](ADD_MODEL_RUNBOOK.md).
 
+Kimi/Qwen collaborators should deliver actual lossless RGB, complete code and
+attempt records as a checked ZIP using
+[the Kimi/Qwen HF ZIP upload guide](KIMI_QWEN_HF_ZIP_DELIVERY.md).
+
 ```text
 Run one additional exact-version PixelWorld model under the current main suite.
 

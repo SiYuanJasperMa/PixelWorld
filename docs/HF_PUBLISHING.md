@@ -7,6 +7,11 @@ is served by the static Space
 [HuggingFriends/PixelWorld-dashboard](https://huggingface.co/spaces/HuggingFriends/PixelWorld-dashboard).
 GitHub holds reproducible code and protocol/configuration templates.
 
+For complete Kimi/Qwen experiment ZIPs, follow
+[KIMI_QWEN_HF_ZIP_DELIVERY.md](KIMI_QWEN_HF_ZIP_DELIVERY.md). These collaborator
+delivery archives include lossless RGB and complete available attempt records;
+they are separate from the smaller browser-oriented exports described below.
+
 The current suite is Physics-IQ Verified 198, RBench Common Manipulation 50,
 PhyGenBench T2V 160 and PCVE-RigidBench full 129. RoboJudge is historical.
 See [the current protocol](MAIN_SUITE_20261124.md).
