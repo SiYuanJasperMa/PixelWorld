@@ -81,7 +81,21 @@ def setting(row):
     return 'Main'
 
 
+def text_comparisons(rows):
+    pairs = []
+    for text in rows:
+        if setting(text) != 'Text':
+            continue
+        vision = next((r for r in rows if r['is_main'] and r['benchmark'] == text['benchmark']
+                       and r['model'] == text['model']), None)
+        if vision:
+            pairs.append({'benchmark': text['benchmark'], 'model': text['model'],
+                          'text': text, 'vision': vision})
+    return pairs
+
+
 def draw(bench, rows, output):
+    rows = [r for r in rows if setting(r) != 'Text']
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -98,7 +112,7 @@ def draw(bench, rows, output):
     by_model = {}
     for row in rows:
         by_model.setdefault(row['model'], []).append(row)
-    markers = {'Main': 'o', 'Text': 'x', '480p': 'v', '1080p': '^',
+    markers = {'Main': 'o', '480p': 'v', '1080p': '^',
                '12 FPS': '<', '48 FPS': '>', 'Low': 's', 'Higher': 'D'}
     for model, values in by_model.items():
         main = next((r for r in values if r['is_main']), None)
@@ -151,7 +165,8 @@ def build(web, main_path, output=None):
              'cost_snapshot_epoch': costs.get('updated_at'), 'cache_assumption': .7,
              'cost_snapshot_sha256': hashlib.sha256(costs_path.read_bytes()).hexdigest(),
              'main_snapshot_sha256': hashlib.sha256(main_path.read_bytes()).hexdigest(),
-             'rows': public_rows, 'excluded': excluded, 'baseline_cost_score_pairs_verified': False}
+             'rows': public_rows, 'excluded': excluded, 'baseline_cost_score_pairs_verified': False,
+             'text_presentation': 'table_only', 'plotted_rows': sum(setting(r) != 'Text' for r in rows)}
     atomic_json(output / 'plot_data.json', proof)
     panels = ''.join(f'<figure><img src="cost_score_charts/{b}_scale.svg" alt="{html.escape(meta[0])}"><figcaption>{html.escape(meta[0])}</figcaption></figure>' for b, meta in BENCHMARKS.items())
     body = ('<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -161,7 +176,7 @@ def build(web, main_path, output=None):
             '<main><a href="index.html">← 主实验</a> · <a href="analyses.html">分析进度</a><h1>成本与物理效果</h1>'
             '<p>横轴：每个有效视频的 API 成本估计；纵轴：benchmark 分数。颜色表示模型，形状表示设置，点面积表示输出像素量。'
             '使用实际全量评分，缓存统一按 70% 估计。失败重试、工具/GPU及评测费用另计；未评完或用量不齐的条件不补点。</p>'
-            f'<p>当前可绘制 {len(rows)} 个实测设置；{len(excluded)} 个设置待完整评测或用量核验。PhyGenBench 只使用当前 GPT-6.1-Sol 适配，旧 GPT-5.5 分不混入。'
+            f'<p>当前可绘制 {proof["plotted_rows"]} 个实测设置；Text 对比仅用表格呈现。{len(excluded)} 个设置待完整评测或用量核验。PhyGenBench 只使用当前 GPT-6.1-Sol 适配，旧 GPT-5.5 分不混入。'
             'Video baseline 的论文分数保留在主表；未核实其同批生成设置与费用对应前，不把服务价与本地 H3 分数拼成成本点。</p>'
             '<div class="plots">' + panels + '</div><p><a href="cost_score_charts/plot_data.json">数据与排除原因</a></p></main></html>')
     table_rows = ''.join('<tr>' + ''.join('<td>' + html.escape(str(value)) + '</td>' for value in
@@ -170,7 +185,24 @@ def build(web, main_path, output=None):
     details = ('<h2>实测设置明细</h2><div style="overflow:auto"><table style="width:100%;border-collapse:collapse">'
                '<thead><tr><th>Benchmark</th><th>Model</th><th>Setting</th><th>Score</th><th>Cost/video</th><th>Coverage</th></tr></thead>'
                '<tbody>' + table_rows + '</tbody></table></div>')
-    body = body.replace('</main>', details + '</main>')
+    pairs = text_comparisons(rows)
+    comparison_rows = ''
+    for pair in pairs:
+        t, v = pair['text'], pair['vision']
+        values = [BENCHMARKS[pair['benchmark']][0], LABELS[pair['model']],
+                  f"{v['score']:.4f}", f"{t['score']:.4f}",
+                  f"${v['cost_usd']:.4f}", f"${t['cost_usd']:.4f}"]
+        for key in ('mean_input_tokens', 'mean_output_tokens'):
+            values += [f"{r[key]:,.0f}" if isinstance(r.get(key), (int, float)) else '—' for r in (v, t)]
+        comparison_rows += '<tr>' + ''.join('<td>' + html.escape(str(x)) + '</td>' for x in values) + '</tr>'
+    comparison = ('<h2>没有视觉返回时，效果与成本如何变化？</h2>'
+        '<p>Text 不附加初始图像，也不提供输出图片查看工具；它仍能通过代码读取允许输入的数值像素。'
+        'Vision-Agent 自主决定是否查看、修订。T2V 两种 track 都没有初始图像。所有行使用同一 benchmark 的完整范围和 70% 缓存成本估计。</p>'
+        '<div style="overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr>'
+        '<th>Benchmark</th><th>Model</th><th>Score V</th><th>Score T</th><th>Cost/video V</th><th>Cost/video T</th>'
+        '<th>Input V</th><th>Input T</th><th>Output V</th><th>Output T</th></tr></thead><tbody>'
+        + comparison_rows + '</tbody></table></div>')
+    body = body.replace('</main>', comparison + details + '</main>')
     (web / 'cost_score_plots.html').write_text(body)
     (web / 'cost_effects.html').write_text(body)
     return proof
