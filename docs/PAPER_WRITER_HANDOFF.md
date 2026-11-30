@@ -11,6 +11,7 @@ videos to select better results.
 - [Writing release](https://huggingface.co/datasets/HuggingFriends/PixelWorld/tree/main/paper_writing/pixelworld-paper-20261130).
 - [Download the writing ZIP](https://huggingface.co/datasets/HuggingFriends/PixelWorld/resolve/main/paper_writing/pixelworld-paper-20261130/paper_writer_bundle.zip).
 - Start with `README.md` and `manifest.json` inside the ZIP.
+- [Additional experiment scores and live progress](https://huggingface.co/datasets/HuggingFriends/PixelWorld/tree/main/paper_writing/pixelworld-additional-20261130): Kimi/Qwen intake, GPT-6.0-Astra main completion, GPT-6.2-Sol Medium/Xhigh and the VBench2 three physical dimensions. Start with `progress.json` and `scores/`; these additions do not modify the frozen writing ZIP.
 - Public dashboard: https://huggingfriends-pixelworld-dashboard.static.hf.space/index.html
 
 The bundle contains:
