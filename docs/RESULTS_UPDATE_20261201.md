@@ -25,6 +25,11 @@ the admitted Kimi/Qwen deliveries. The original core, Claude and supplementary
 indices remain in `records/`; full observable traces are linked separately
 rather than copied into one writing ZIP.
 
+Actual-cache correction: DeepSeek original runs contain reported cache counters;
+the older writing index omitted that field. Read [cache accounting](COST_CACHE_ACCOUNTING.md)
+and the [actual-cache supplement](https://huggingface.co/datasets/HuggingFriends/PixelWorld/tree/main/paper_writing/pixelworld-paper-20261201/actual_cache)
+for the verified reported-cache estimates alongside the standardized 70% scenario.
+
 ## Cost definitions and gaps
 
 - All primary estimates use the same 70% cache-hit scenario and the cited API
