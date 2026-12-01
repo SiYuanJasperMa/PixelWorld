@@ -157,3 +157,5 @@ reasoning work, and WorldCoder concerns executable environment models/planning.
 Paused or discarded Flash/GLM/OpenCode/init routes are not paper results to
 restart. Preserve separately tagged failed records for delivery analysis;
 retry-window exhaustion alone is not a verified model-level failure.
+
+Per-case analysis and figure assets: [writer guide](CASE_ANALYSIS_WRITER_GUIDE.md).

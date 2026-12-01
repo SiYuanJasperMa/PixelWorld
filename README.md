@@ -160,3 +160,5 @@ licenses for [Physics-IQ](https://github.com/google-deepmind/physics-IQ-benchmar
 [PhyGenBench](https://github.com/OpenGVLab/PhyGenBench),
 [PCVE-RigidBench](https://huggingface.co/datasets/ccmoony/PCVE-RigidBench) and
 [Codex](https://github.com/openai/codex).
+
+Per-case analysis and figure assets: [writer guide](docs/CASE_ANALYSIS_WRITER_GUIDE.md).
