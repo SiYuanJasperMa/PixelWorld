@@ -164,3 +164,5 @@ restart. Preserve separately tagged failed records for delivery analysis;
 retry-window exhaustion alone is not a verified model-level failure.
 
 Per-case analysis and figure assets: [writer guide](CASE_ANALYSIS_WRITER_GUIDE.md).
+
+Gemini Hydrogen continuation, thinking profiles and automatic uploads: [protocol](GEMINI_THINKING_ANALYSIS.md).
