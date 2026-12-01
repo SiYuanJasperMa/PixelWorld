@@ -305,12 +305,22 @@ def _division_positions(body: str, *, embedded: bool = False) -> set[int]:
                 continue
             inner = token.string[len(quote):-len(quote)]
             try:
-                if ast.literal_eval(token.string) != inner:
+                decoded = ast.literal_eval(token.string)
+                if not isinstance(decoded, str):
                     continue
-                ast.parse(inner)
+                ast.parse(decoded)
             except (SyntaxError, ValueError):
                 continue
-            divisions.update(start + len(quote) + index for index in _division_positions(inner, embedded=True))
+            # Escaped newlines/quotes in a literal generated-code block change
+            # character offsets. Slash order remains exact unless an escape
+            # introduces a slash; leave those ambiguous literals auditable.
+            raw_slashes = [i for i, char in enumerate(inner) if char == '/']
+            decoded_slashes = [i for i, char in enumerate(decoded) if char == '/']
+            if len(raw_slashes) != len(decoded_slashes):
+                continue
+            source_positions = dict(zip(decoded_slashes, raw_slashes))
+            divisions.update(start + len(quote) + source_positions[index]
+                             for index in _division_positions(decoded, embedded=True))
     return divisions
 
 

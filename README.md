@@ -1,4 +1,6 @@
 # PixelWorld
+Latest writing-data update: [DeepSeek/Claude costs and supplementary experiments](docs/RESULTS_UPDATE_20261201.md).
+
 
 [WorldArena2 / PhyGround results and progress](https://huggingfriends-pixelworld-dashboard.static.hf.space/supplementary_results.html)
 are described in [the supplementary protocol and artifact guide](docs/SUPPLEMENTARY_RESULTS.md).

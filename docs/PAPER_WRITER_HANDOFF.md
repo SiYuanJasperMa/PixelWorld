@@ -7,6 +7,7 @@ videos to select better results.
 
 ## Download the writing data
 
+- [December 1 update: DeepSeek/Claude costs and new experiment results](RESULTS_UPDATE_20261201.md).
 - [Public dataset](https://huggingface.co/datasets/HuggingFriends/PixelWorld).
 - [Writing release](https://huggingface.co/datasets/HuggingFriends/PixelWorld/tree/main/paper_writing/pixelworld-paper-20261130).
 - [Download the writing ZIP](https://huggingface.co/datasets/HuggingFriends/PixelWorld/resolve/main/paper_writing/pixelworld-paper-20261130/paper_writer_bundle.zip).

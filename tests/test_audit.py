@@ -363,6 +363,16 @@ def test_command_classification_is_command_level():
     assert outside_command_paths('cat /candidate/other.png',workspace)
 
 
+def test_escaped_generated_code_division_keeps_actual_file_paths_blocked(tmp_path):
+    code = "bx,by,bw,bh=cv2.boundingRect(repair)\nplate=cv2.seamlessClone(patch,im,repair,(bx+bw//2,by+bh//2),cv2.NORMAL_CLONE)\n"
+    command = "python - <<'PY'\ns=" + repr(code) + "\nopen('generate.py','w').write(s)\nPY"
+    assert outside_command_paths(command, tmp_path) == []
+    code += "secret=open('/outside/secret').read()\n"
+    command = "python - <<'PY'\ns=" + repr(code) + "\nopen('generate.py','w').write(s)\nPY"
+    assert outside_command_paths(command, tmp_path) == ['/outside/secret']
+    assert outside_command_paths("python - <<'PY'\npath='/2,by+bh//2'\nopen(path).read()\nPY", tmp_path)
+
+
 def test_python_division_is_not_an_absolute_file_access(tmp_path):
     assert outside_command_paths("python - <<'PY'\nx=int((r+g+b)/3/26)\nPY",tmp_path)==[]
     assert outside_command_paths("python - <<'PY'\nopen('/3/26').read()\nPY",tmp_path)==['/3/26']
