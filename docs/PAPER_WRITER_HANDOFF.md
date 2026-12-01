@@ -5,6 +5,11 @@ qualitative figures, per-run tokens and observable native conversations belong
 to the same release. Do not infer scores from generation status or rerun accepted
 videos to select better results.
 
+Latest status correction: **Kimi K3 PCVE generation failed** (owner-confirmed,
+December 1); its absent physical/quality scores are unmeasured, not zero and not
+awaiting delivery. Read [the current closeout status](EXPERIMENT_STATUS_20261201.md)
+before interpreting pending cells in older frozen ZIPs.
+
 ## Download the writing data
 
 - [December 1 update: DeepSeek/Claude costs and new experiment results](RESULTS_UPDATE_20261201.md).

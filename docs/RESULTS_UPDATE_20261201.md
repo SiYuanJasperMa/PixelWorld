@@ -69,8 +69,11 @@ LLaVA-Video model are retained. Diversity is outside this experiment. See
 
 Kimi/Qwen source admission is complete. RBench/PhyGenBench physical scores and
 distribution FVD have completed; remaining physical grading and photographic
-tail recovery use the same published protocols. Kimi's PCVE cohort was not
-included in the received export and remains unmeasured.
+tail recovery use the same published protocols. Kimi K3's PCVE generation
+failed, as confirmed by the experiment owner on December 1. No accepted PCVE
+outputs were delivered. Report this cohort as **generation failed**, with
+physical/appearance/FVD scores left unmeasured; do not label it awaiting delivery
+or assign a zero score.
 
 Read [the live additional-results directory](https://huggingface.co/datasets/HuggingFriends/PixelWorld/tree/main/paper_writing/pixelworld-additional-20261130)
 for subsequent grading completions. `progress.json` is the summary;
