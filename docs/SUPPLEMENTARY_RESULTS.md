@@ -106,3 +106,21 @@ Photometric Consistency. They are not included until their original scoring and
 normalization are completed. JEPA Similarity, Trajectory Accuracy, Depth
 Accuracy and Semantic Alignment require the matched official references.
 Neither absent values nor a prompt substituted for a GT caption enter an average.
+
+## Complete locally computable WorldArena2 scope
+
+The requested local evaluation covers all eleven reference-free components.
+The earlier Local-5 release is retained as a historical subset. Six remaining
+official metrics are being completed with the original checkpoints and formulas.
+Live per-component coverage and the fixed aggregation contract are at
+[Local-11 results](https://huggingface.co/datasets/HuggingFriends/pixelworld-gpt62sol_20261130_Track1_Submission/tree/main/local_metrics/local11_average).
+
+Local-11 Avg uses original normalization for each component, an equal mean over
+exactly eleven components per video, then an equal mean over all one thousand
+videos. Release requires complete unique identities for every component. Missing
+values cannot change the denominator. This remains a named subset result rather
+than the full fifteen-component EWMScore.
+
+RoboJudge supplementary generation uses the retained native Codex GPT-6.2-Sol
+subscription profile for future dispatch; an already executing TRAEX case is
+preserved. Every attempt retains its actual route and execution provenance.
