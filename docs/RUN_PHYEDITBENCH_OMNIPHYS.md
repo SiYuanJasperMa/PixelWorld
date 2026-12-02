@@ -61,15 +61,12 @@ Both require `frames: 1`. The agent still writes `generate.py` and calls
 
 ## Rendering policy
 
-The image contracts forbid external simulation/rendering engines, learned weights and
-external models, and allow local Python/numpy/PIL geometry and lighting, as in the main
-Physics-IQ contract. They do **not** include the PhyGenBench photoreal clause
-("construct directly in pixel space; do not build a scene/world model or simulation and
-render it"). So a hand-written numpy ray tracer is allowed here. In the smoke runs, 3 of 5
-OmniPhys cases used one (one also solved the flotation equilibrium before rendering); in
-PhyEditBench about 5% of cases did, the rest edited the source pixels directly. Each
-run keeps its exact `GENERATION_RULES.md` and `generate.py`, so these cases can be
-filtered later if the policy changes.
+Both image contracts include the PhyGenBench photoreal clause: construct (or edit) the
+image directly in image/pixel space, and do not build a separate 3D scene/world model or
+physics simulation and render it. External engines, learned weights and external models
+are also forbidden. The clause was added on 2026-12-02 after the first smoke runs, where
+3 of 5 OmniPhys cases and 8 PhyEditBench cases had used a hand-written numpy ray tracer;
+those runs were archived (not deleted) and rerun under the new contract.
 
 ## Run (Claude Code subscription, Opus 5.5)
 
