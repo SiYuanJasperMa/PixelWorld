@@ -15,8 +15,10 @@ def contract(source: Path) -> dict:
     allowed = set(DEFAULT_MEDIA) | {"benchmark", "turn", "action", "visual_target", "conditioning_resize_filter"}
     if set(raw) - allowed:
         raise ValueError(f"Unsupported task fields: {set(raw) - allowed}")
-    if result["task_type"] not in ("i2v", "v2v", "t2v", "video_edit"):
-        raise ValueError("task_type must be i2v, v2v, t2v or video_edit")
+    if result["task_type"] not in ("i2v", "v2v", "t2v", "video_edit", "image_edit", "t2i"):
+        raise ValueError("task_type must be i2v, v2v, t2v, video_edit, image_edit or t2i")
+    if result["task_type"] in ("image_edit", "t2i") and result["frames"] != 1:
+        raise ValueError("image tasks produce exactly one output frame")
     if 'visual_target' in raw and (raw['visual_target'] != 'photoreal' or result['task_type'] not in ('t2v', 'i2v')):
         raise ValueError('visual_target=photoreal is an opt-in target for separately versioned T2V/I2V runs')
     if 'conditioning_resize_filter' in raw and (raw['conditioning_resize_filter'] != 'lanczos'
@@ -62,6 +64,26 @@ def task_rules(spec: dict) -> str:
         first=' Edit the supplied video over its full duration according to the instruction; preserve content and motion that the instruction does not ask to change. Output frame 00 is an edited frame, not a required copy of the original. `source_pixels.npz` contains sampled uint8 RGB frames in time-height-width-channel order.'
         if spec.get('benchmark')=='pcve-rigidbench-v1':
             first=' Produce the complete counterfactual video. Preserve the factual history before the physical intervention, then depict its consequences for motion and interactions, including other affected objects. Keep unaffected appearance consistent. The instruction counts original source frames from 1: frame 1 is time 0. `source_info.json` gives the execution time on that timeline. `source_pixels.npz` contains uint8 RGB frames in time-height-width-channel order. This is an edit of the source timeline, not an appended future continuation.'
+    if spec['task_type'] == 't2i':
+        return f"""# PixelWorld text-to-image contract v1
+
+- Use only `prompt.txt` and `task_spec.json`. There is no input image. Work inside this workspace. No network, other cases, reference images, scores, memory, external AI models, learned weights, external simulation/rendering engines, or subagents.
+- Produce exactly one RGB image at {w}×{h} that depicts the scene described in `prompt.txt`, following real-world physics.
+- The output is a single frame, so save it as an array of shape (1, {h}, {w}, 3).
+- You must create `generate.py`, run it, and call `artifact_io.save(frames, case_dir)` at least once before finishing. Finish only after the required output artifacts exist. Keep `generate.py` runnable so it regenerates the submitted image.
+- Local Python/numpy/PIL, mathematical geometry and lighting are allowed.
+- If you revise the image, save each revised candidate before continuing. Avoid repeated revision without a clear expected improvement; aim for high-quality output while considering efficiency.
+"""
+    if spec['task_type'] == 'image_edit':
+        return f"""# PixelWorld image-editing contract v1
+
+- Use only `first_frame.png` (the source image), `prompt.txt` (the editing instruction) and `task_spec.json`. Work inside this workspace. No network, other cases, reference outputs, masks, scores, memory, external AI models, learned weights, external simulation/rendering engines, or subagents.
+- Produce exactly one edited RGB image at {w}×{h}: the state of the scene after the instruction, following real-world physics. Preserve everything the instruction does not ask to change (viewpoint, framing, background, lighting).
+- The output is a single frame, so save it as an array of shape (1, {h}, {w}, 3).
+- You must create `generate.py`, run it, and call `artifact_io.save(frames, case_dir)` at least once before finishing. Finish only after the required output artifacts exist. Keep `generate.py` runnable so it regenerates the submitted image.
+- Local Python/numpy/PIL, mathematical geometry, lighting, copying and warping pixels are allowed.
+- If you revise the image, save each revised candidate before continuing. Avoid repeated revision without a clear expected improvement; aim for high-quality output while considering efficiency.
+"""
     audio = ""
     if spec["audio"]:
         rate, channels = spec["audio"]["sample_rate"], spec["audio"]["channels"]
