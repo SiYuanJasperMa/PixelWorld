@@ -52,7 +52,7 @@ comparison once grading is complete; original results remain preserved.
 All three supplementary comparisons reserve a MiniMax row. A reference must
 retain its exact video-model identity, source, cohort size and judge. Existing
 RoboJudge MiniMax results must be linked to their original evidence before use.
-The owner-provided PhyGround value remains pending source and judge verification.
+The PhyGround MiniMax reference is an owner-confirmed external collaborator evaluation, recorded in the PhyGround submission repository.
 A WorldArena2 MiniMax row remains empty until an official result or an admitted
 locally evaluated video cohort is available. Do not relabel Hailuo as H3 or infer
 an unreported component from a total score.
@@ -90,3 +90,19 @@ public delivery. Owner-side original records remain preserved separately.
 ## Additional visual-quality measurements
 
 See [metric definitions and recommendations](VISUAL_QUALITY_METRICS.md).
+
+## Local aggregation coverage
+
+Five original WorldArena2 components are complete: Image Quality, Aesthetic
+Quality, Interaction Quality, Perspectivity and Instruction Following.
+`local_metrics/local5_average/` publishes a clearly named Local-5 Avg, not the
+full EWMScore. Normalize original VLM ratings by five, MUSIQ by one hundred and
+LAION aesthetic predictions by ten. Average exactly these five values per
+video, then average equally over all one thousand videos.
+
+Six further components require no external future reference: Dynamic Degree,
+Flow Score, Motion Smoothness, Subject Consistency, Background Consistency and
+Photometric Consistency. They are not included until their original scoring and
+normalization are completed. JEPA Similarity, Trajectory Accuracy, Depth
+Accuracy and Semantic Alignment require the matched official references.
+Neither absent values nor a prompt substituted for a GT caption enter an average.
