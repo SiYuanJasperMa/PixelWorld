@@ -21,6 +21,42 @@ are distinct from the full EWMScore. Full reporting requires the correct
 The input archive and a smaller gallery do not supply that complete reference
 set.
 
+## Local WorldArena2 components
+
+The existing submission repository is
+[PixelWorld Track 1 submission](https://huggingface.co/datasets/HuggingFriends/pixelworld-gpt62sol_20261130_Track1_Submission).
+Its `local_metrics/` folder contains all 1,000 original Qwen3-VL component
+ratings and reasons, with an independently verified summary. Reference-free
+MUSIQ imaging quality and LAION aesthetic quality are evaluated with the pinned
+official implementations and published under `local_metrics/reference_free_core/`
+once all cases pass identity and coverage checks. These component releases are
+not the complete EWMScore; missing official reference-dependent components stay
+unreported.
+
+## RoboJudge
+
+The new GPT-6.2-Sol experiment uses the frozen shared-50 input list, standard
+720p/24 FPS Vision-Agent contract, high reasoning setting, and the retained
+original task text. A validated first case gates the matrix. Every retained
+attempt stays in the owner-side archive; recovery stops at the first accepted
+delivery and never selects by a physical score.
+
+An evaluation watcher waits for all 50 accepted outputs and then uses the pinned
+original RoboJudge-9B checkpoint and inference code. Shared-50 scores are labeled
+as that subset and must not be represented as the complete official benchmark.
+The new cohort replaces the older GPT-6.1-Sol cohort for the intended additional
+comparison once grading is complete; original results remain preserved.
+
+## MiniMax supplementary references
+
+All three supplementary comparisons reserve a MiniMax row. A reference must
+retain its exact video-model identity, source, cohort size and judge. Existing
+RoboJudge MiniMax results must be linked to their original evidence before use.
+The owner-provided PhyGround value remains pending source and judge verification.
+A WorldArena2 MiniMax row remains empty until an official result or an admitted
+locally evaluated video cohort is available. Do not relabel Hailuo as H3 or infer
+an unreported component from a total score.
+
 ## PhyGround
 
 The scope is all 250 official prompts. The released PhyJudge 9B adapter is
@@ -50,3 +86,7 @@ The manifest enables links only after the corresponding asset upload is
 acknowledged. Public traces use the established sanitized trace format;
 credentials, private locations, reference videos and masks stay outside the
 public delivery. Owner-side original records remain preserved separately.
+
+## Additional visual-quality measurements
+
+See [metric definitions and recommendations](VISUAL_QUALITY_METRICS.md).
