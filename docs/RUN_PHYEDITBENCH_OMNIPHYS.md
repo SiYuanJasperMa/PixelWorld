@@ -61,12 +61,15 @@ Both require `frames: 1`. The agent still writes `generate.py` and calls
 
 ## Rendering policy
 
-Both image contracts include the PhyGenBench photoreal clause: construct (or edit) the
-image directly in image/pixel space, and do not build a separate 3D scene/world model or
-physics simulation and render it. External engines, learned weights and external models
-are also forbidden. The clause was added on 2026-12-02 after the first smoke runs, where
-3 of 5 OmniPhys cases and 8 PhyEditBench cases had used a hand-written numpy ray tracer;
-those runs were archived (not deleted) and rerun under the new contract.
+- **OmniPhys (`t2i`)** follows the PhyGenBench photoreal contract word for word: construct
+  the image directly in image/pixel space, do not build a separate scene/world model or
+  physics simulation and render it, and make the scene as photorealistic as possible.
+- **PhyEditBench (`image_edit`)** follows the main I2V contract (Physics-IQ, RBench):
+  no external engines, weights or models; local numpy/PIL geometry, lighting, copying and
+  warping are allowed. It has no pixel-space or photoreal clause.
+
+Earlier OmniPhys smoke runs made under other wordings were archived (not deleted) and
+rerun.
 
 ## Run (Claude Code subscription, Opus 5.5)
 

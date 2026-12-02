@@ -72,7 +72,8 @@ def task_rules(spec: dict) -> str:
 - The output is a single frame, so save it as an array of shape (1, {h}, {w}, 3).
 - You must create `generate.py`, run it, and call `artifact_io.save(frames, case_dir)` at least once before finishing. Finish only after the required output artifacts exist. Keep `generate.py` runnable so it regenerates the submitted image.
 - Local Python/numpy/PIL, mathematical geometry and lighting are allowed.
-- Construct the image directly in image/pixel space. Do not build a separate 3D scene/world model or physics simulation and render it into the image.
+- Construct the image directly in image/pixel space. Do not build a separate scene/world model or physics simulation and render it into the image.
+- Make the entire scene as photorealistic as possible.
 - If you revise the image, save each revised candidate before continuing. Avoid repeated revision without a clear expected improvement; aim for high-quality output while considering efficiency.
 """
     if spec['task_type'] == 'image_edit':
@@ -83,7 +84,6 @@ def task_rules(spec: dict) -> str:
 - The output is a single frame, so save it as an array of shape (1, {h}, {w}, 3).
 - You must create `generate.py`, run it, and call `artifact_io.save(frames, case_dir)` at least once before finishing. Finish only after the required output artifacts exist. Keep `generate.py` runnable so it regenerates the submitted image.
 - Local Python/numpy/PIL, mathematical geometry, lighting, copying and warping pixels are allowed.
-- Edit the source image directly in image/pixel space. Do not build a separate 3D scene/world model or physics simulation and render it into the image.
 - If you revise the image, save each revised candidate before continuing. Avoid repeated revision without a clear expected improvement; aim for high-quality output while considering efficiency.
 """
     audio = ""
