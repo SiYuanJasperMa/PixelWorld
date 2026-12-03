@@ -29,6 +29,8 @@ For incoming native Claude/Kimi/Qwen exports, follow
 profiles retain their own harness and media provenance; their video and trace
 browser reads the same public HF dataset as the main dashboard.
 
+**Gemini / Astra collaborator assignment (2026-12-03):** [Start from zero](docs/RUN_GEMINI_NEON_HYDROGEN_MAIN_FROM_ZERO.md) — Neon: three video plus two image benchmarks; Hydrogen and Astra 6.2: two image benchmarks each. This assignment excludes ablations and embodied tasks.
+
 ## Main experiments
 
 | Benchmark | Task | Full scope | Main setting | Physical score |

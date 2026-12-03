@@ -16,6 +16,8 @@ publication and cleanup. On the owner's machine, repository-root
 decisions. `runtime.local.json` powers `python -m tools.ops.status`; neither
 local file belongs in Git.
 
+**New collaborator entry:** [Gemini Neon/Hydrogen and Astra 6.2 from zero](RUN_GEMINI_NEON_HYDROGEN_MAIN_FROM_ZERO.md) specifies the current three-video/two-image assignment, fixed clients, login, native input preparation, records, ZIP and HF delivery.
+
 ## Run main experiments
 
 | Task | Guide |
