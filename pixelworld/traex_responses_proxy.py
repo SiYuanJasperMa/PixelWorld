@@ -119,7 +119,7 @@ def sse_events(response):
         elif line.startswith('data:'):data.append(line[5:].lstrip())
     if data:yield event,'\n'.join(data)
 
-def queue_aware_events(initial, reopen, wait, retry_delay):
+def queue_aware_events(initial, reopen, wait, retry_delay, adaptive=False):
     """Retry explicit pre-output queue/rate rejection, preserving one request."""
     current=initial;attempt=1
     while True:
@@ -145,7 +145,12 @@ def queue_aware_events(initial, reopen, wait, retry_delay):
                 yield event,data
         finally:current.close()
         if rejected is None:return
-        wait(retry_delay)
+        delay=retry_delay
+        if adaptive:
+            import random
+            delay=min(300,retry_delay*2**min(attempt-1,4))
+            delay+=random.uniform(0,delay*.2)
+        wait(delay)
         current=reopen();attempt+=1
 
 def release_log_marker(server, request_id, budget, leased):
@@ -288,7 +293,7 @@ class Bridge(BaseHTTPRequestHandler):
                     if streaming:
                         self.wfile.write(b': waiting for upstream capacity\n\n');self.wfile.flush()
                     time.sleep(min(10,max(0,until-time.monotonic())))
-            for event,data in queue_aware_events(upstream,reopen,queue_wait,self.server.queue_retry_delay):
+            for event,data in queue_aware_events(upstream,reopen,queue_wait,self.server.queue_retry_delay,adaptive=getattr(self.server,'adaptive_queue_retry',False)):
                 if streaming:
                     self.wfile.write(b': upstream activity\n\n');self.wfile.flush()
                 try:v=json.loads(data)
@@ -427,6 +432,7 @@ def main():
     server.max_request_bytes=args.max_request_bytes
     server.default_max_output_tokens=native_output_limit({},args.default_max_output_tokens)
     server.queue_retry_delay=args.queue_retry_delay
+    server.adaptive_queue_retry=True
     server.spool_budget=None
     server.cloud_log_writer=None
     if args.async_cloud_logs:

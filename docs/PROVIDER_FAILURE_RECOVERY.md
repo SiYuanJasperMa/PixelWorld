@@ -85,3 +85,10 @@ failure after sampling, or an interrupted stream is never replayed. The local
 refusal input and response are retained. Register every segment from the router
 state with the closed-run archiver; changing future dispatch must leave earlier
 listeners available for existing clients.
+
+Repeated explicit pre-output 429/4055 rate refusals now use exponential backoff
+with jitter, capped at five minutes before jitter. The same original request
+and model context are retained. A response that has already emitted model text,
+reasoning or tools is never reopened. Scheduling concurrency may be lowered for
+a throttled route while its existing agent processes remain active; this is an
+admission change, with the task, reasoning effort and token budget fixed.

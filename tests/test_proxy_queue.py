@@ -39,3 +39,12 @@ def test_http_429_before_output_waits():
     first=Response(status=429);second=Response([('output',json.dumps({'response':'ok'}))]);waits=[]
     events=list(queue_function()(first,lambda:second,waits.append,60))
     assert [x[0]for x in events]==['queue_wait','output']and waits==[60]
+
+def test_repeated_pre_output_rate_limits_back_off_without_changing_request():
+    first=Response([('error',json.dumps({'code':4055}))])
+    second=Response([('error',json.dumps({'code':4055}))])
+    final=Response([('output',json.dumps({'response':'ok'}))]);remaining=iter([second,final]);waits=[]
+    events=list(queue_function()(first,lambda:next(remaining),waits.append,60,adaptive=True))
+    assert [x[0]for x in events]==['queue_wait','queue_wait','output']
+    assert 60<=waits[0]<=72 and 120<=waits[1]<=144
+    assert first.closed and second.closed and final.closed
