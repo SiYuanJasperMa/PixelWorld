@@ -129,9 +129,11 @@ runs. Only the model block and the run root change.
    PhyEditBench layout: `<model>/<Primary>/<Sub>/TypeE/<id>.png` for `gpt_eval.py
    --types TypeE`. OmniPhys layout: `<model>/<query>.png`. Note that the released
    `eva_imgs.py` reads a question format (`sample` / `questions`) different from
-   `data/splits/test.json` (`generated_questions`), so it needs a small adapter.
+   `data/splits/test.json` (`generated_questions`), so it needs a small adapter:
+   `python tools/omniphys_split_to_eva_imgs.py data/splits/valid.json valid_eva_imgs.json`.
+   The Claude reference run uses the official **valid** split (274 queries, 350 questions).
 6. **Publish**: HF dataset `HuggingFriends/PixelWorld`, suite folders parallel to the
-   video benchmarks: `live/phyeditbench_typeE_<model>/`, `live/omniphys_test_<model>/`
+   video benchmarks: `live/phyeditbench_typeE_<model>/`, `live/omniphys_valid_<model>/`
    (per-case records), plus `official_eval_layout/` inside the suite folder for the
    packaged images.
 
