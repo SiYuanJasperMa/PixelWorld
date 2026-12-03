@@ -78,6 +78,55 @@ Example configs: `configs/phyeditbench-typeE-claude.example.json`,
 cases). Same route as [RUN_CLAUDE_CODE_SUBSCRIPTION.md](RUN_CLAUDE_CODE_SUBSCRIPTION.md):
 Opus 5.5, `reasoning_effort: high`, track `vision-agent`, one attempt per case.
 
+## Running another model (for other agents)
+
+Use the same harness, rules and scope so results are comparable with the Claude
+runs. Only the model block and the run root change.
+
+1. **Get the code**: this branch (`claude-code-subscription-harness`), Python 3.11+,
+   `uv sync`, `ffmpeg`. Follow [ADD_MODEL_RUNBOOK.md](ADD_MODEL_RUNBOOK.md) §1 for the
+   Codex route (pinned Codex CLI, `PIXELWORLD_CODEX`, a `responses` provider with the
+   exact versioned model ID, API key only in an environment variable). Claude uses
+   [RUN_CLAUDE_CODE_SUBSCRIPTION.md](RUN_CLAUDE_CODE_SUBSCRIPTION.md), Gemini uses
+   [RUN_ANTIGRAVITY_SUBSCRIPTION.md](RUN_ANTIGRAVITY_SUBSCRIPTION.md).
+2. **Prepare inputs** (official data, verbatim prompts):
+   ```bash
+   git clone https://github.com/Previsior/PhyEditBench   # pinned e5de0a12
+   git clone https://github.com/zjukg/OmniPhys            # pinned 69c8fe32
+   python tools/prepare_phyeditbench.py PhyEditBench/bench inputs/phyeditbench TypeE   # 238 cases
+   python tools/prepare_omniphys.py OmniPhys/data/splits/test.json inputs/omniphys     # 839 cases
+   ```
+   Case IDs are `phyedit_TypeE_<subclass>_<id>` and `omniphys_test_<index>`.
+3. **Config**: copy `configs/phyeditbench-typeE-claude.example.json` /
+   `configs/omniphys-test-claude.example.json` to `*.local.json`. Keep `protocol`,
+   `max_attempts: 1`, `max_total_attempts: 1` and `output_token_budget: 1000000`; set
+   `inputs_root`, a new `runs_root` for your model, `case_ids` = every prepared case
+   (`sorted(os.listdir(inputs_root))`), and replace the `models` entry with yours
+   (track `vision-agent`, `reasoning_effort: high`). Do not edit `task_spec.json`:
+   the generation rules are produced from it by `pixelworld/media.py`.
+4. **Run**: `pixelworld matrix run --config <your>.local.json`. One real attempt per
+   case; do not rerun cases for quality. Each case writes `run_manifest.json`
+   (`status`, `validation.pass`), `workspace/frames/00.png` and the full trace.
+   Concurrency is `max_concurrency` (Claude used 16 on a 32-core host).
+5. **Package for scoring**:
+   ```bash
+   python tools/package_phyeditbench_for_eval.py <runs_root>/<model_key>/vision-agent \
+       inputs/phyeditbench out/phyedit_generated <model_name>
+   python tools/package_omniphys_for_eval.py <runs_root>/<model_key>/vision-agent \
+       inputs/omniphys OmniPhys/data/splits/test.json out/omniphys_generated <model_name>
+   ```
+   PhyEditBench layout: `<model>/<Primary>/<Sub>/TypeE/<id>.png` for `gpt_eval.py
+   --types TypeE`. OmniPhys layout: `<model>/<query>.png`. Note that the released
+   `eva_imgs.py` reads a question format (`sample` / `questions`) different from
+   `data/splits/test.json` (`generated_questions`), so it needs a small adapter.
+6. **Publish**: HF dataset `HuggingFriends/PixelWorld`, suite folders parallel to the
+   video benchmarks: `live/phyeditbench_typeE_<model>/`, `live/omniphys_test_<model>/`
+   (per-case records), plus `official_eval_layout/` inside the suite folder for the
+   packaged images.
+
+Claude Opus 5.5 reference (subscription route): PhyEditBench 238/238 valid, about
+$0.54 per case at API prices; OmniPhys about $1.25 per case under the photoreal rule.
+
 ## Smoke results (2026-12-02)
 
 6/6 cases completed and passed output validation, no retries.
