@@ -215,6 +215,8 @@ hashes. Partial subsets, missing clips and stale score joins stay explicit.
 For GPU work, use only verified idle devices; keep environment, caches, workdir
 and outputs on shared storage. See [evaluation details](AUTOMATIC_EVALUATION.md).
 
+For full MUSIQ and original V-JEPA/JEDi coverage, protocol and downloadable per-case joins, see [full video quality](FULL_VIDEO_QUALITY.md). The complete-cohort coverage gate is separate from the earlier JEDi Physics-IQ pilot.
+
 ## 6. Where videos and original records live
 
 Use registered configs and manifests rather than directory names to select

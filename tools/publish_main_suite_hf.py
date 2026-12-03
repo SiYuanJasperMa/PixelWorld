@@ -57,6 +57,9 @@ def payload(status):
     image_browser = assets/'image_benchmarks.html'
     if image_browser.exists():
         files[image_browser.name] = image_browser.read_text()
+    quality_browser = assets/'quality_full.html'
+    if quality_browser.exists():
+        files[quality_browser.name] = quality_browser.read_text()
     files = {name: canonicalize_code_links(body) for name, body in files.items()}
     if any(PRIVATE.search(body) for body in files.values()):
         raise ValueError('Dashboard snapshot contains private data')

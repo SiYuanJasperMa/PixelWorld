@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PixelWorld · Full video quality</title>
+<style>body{font:15px system-ui,sans-serif;color:#24334b;background:#f5f7fb;margin:0}main{max-width:1280px;margin:auto;padding:28px}a{color:#315dcc}h1{font-size:27px}p{line-height:1.65}.cards{display:flex;gap:14px;flex-wrap:wrap}.card{padding:18px;background:white;border:1px solid #dee5ef;border-radius:12px;flex:1;min-width:210px}.card b{font-size:24px;display:block;margin:8px 0}progress{width:100%;accent-color:#4269d3}.muted{color:#637189;font-size:13px}select{padding:8px;border:1px solid #cad4e5;border-radius:6px;margin-right:12px}.table{overflow:auto;background:white;border:1px solid #dee5ef;border-radius:10px}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{padding:11px 14px;border-bottom:1px solid #edf0f6;text-align:left}thead{background:#eaf0fa}.done{color:#147545}.wait{color:#886820}nav a{margin-right:18px}</style>
+<main><nav><a href="index.html">主实验</a><a href="analyses.html">分析实验</a><a href="image_benchmarks.html">Image benchmarks</a><a id="hf" href="https://huggingface.co/datasets/HuggingFriends/PixelWorld/tree/main/paper_writing/musiq_jedi_full_20261203">HF 完整结果与协议</a></nav>
+<h1>MUSIQ 与 V-JEPA / JEDi · 全量视频质量</h1>
+<p id="state">正在读取 HF 最新进度…</p><div class="cards" id="cards"></div>
+<p>MUSIQ-SPAQ ↑：8 个均匀采样帧，原始 RGB 尺寸，逐帧评分后平均。JEDi ↓：原版 V-JEPA + SSV2 特征，16 帧；使用原版二次多项式 MMD 比较生成视频与参考视频的分布。每个 benchmark 使用固定参考库，分数在同一 benchmark 内比较。</p>
+<p class="muted">参考库：Physics-IQ 官方 198 条；PCVE 编辑前视频按 129 个 case 加权；PhyGenBench WISA 2,048 条；RBench RoVid-X 2,048 条。只在整组齐全且核验通过后显示该组均值。</p>
+<p><select id="bench"><option value="">所有 benchmark</option><option>physics_iq</option><option>rbench</option><option>phygenbench</option><option>pcve</option></select><select id="scope"><option value="">主实验与分析实验</option><option value="main">主实验</option><option value="analysis">分析实验</option></select><span class="muted" id="time"></span></p>
+<div class="table"><table><thead><tr><th>Benchmark</th><th>模型</th><th>条件</th><th>MUSIQ 覆盖</th><th>MUSIQ ↑</th><th>JEDi 特征</th><th>JEDi ↓</th><th>状态</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="muted">包含完整主实验及保留的 Text、分辨率、FPS、thinking 分析；已保存的失败记录不填零。图片实验另页显示。本页每 60 秒从 HF 刷新。</p>
+<script>
+const base='https://huggingface.co/datasets/HuggingFriends/PixelWorld/resolve/main/paper_writing/musiq_jedi_full_20261203/';let report={};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function render(){const p=report.progress||{},mus=new Map((report.musiq?.cohorts||[]).map(r=>[r.benchmark+'/'+r.model,r])),jed=new Map((report.jedi?.cohorts||[]).map(r=>[r.benchmark+'/'+r.model,r]));
+document.getElementById('state').textContent=p.complete?'全量评分已完成并核验。':`评分进行中 · ${p.expected_cohorts||0} 组 · ${p.expected_videos||0} 个视频结果${p.manifest_final?' · 清单已冻结':' · 正在补入完整分析清单'}`;
+document.getElementById('cards').innerHTML=[['MUSIQ 已评分',p.musiq_scored,p.expected_videos],['JEDi 生成特征',p.jedi_video_features,p.expected_videos],['JEDi 参考特征',p.jedi_reference_features,p.expected_reference_features]].map(([n,c,t])=>`<div class="card">${n}<b>${c||0} / ${t||0}</b><progress max="${t||1}" value="${c||0}"></progress></div>`).join('');
+document.getElementById('time').textContent=p.updated_utc?'数据更新：'+new Date(p.updated_utc).toLocaleString():'';
+const b=document.getElementById('bench').value,s=document.getElementById('scope').value;
+document.getElementById('rows').innerHTML=(p.cohorts||[]).filter(r=>(!b||r.benchmark===b)&&(!s||(s==='main'?r.condition==='main':r.condition!=='main'))).map(r=>{const k=r.benchmark+'/'+r.model,m=mus.get(k),j=jed.get(k),done=!!m&&!!j;return `<tr><td>${esc(r.benchmark)}</td><td>${esc(r.base_model)}</td><td>${esc(r.condition)}</td><td>${r.musiq_scored} / ${r.expected}</td><td>${m?m.musiq_spaq.toFixed(3):'—'}</td><td>${r.jedi_features} / ${r.expected}</td><td>${j?j.jedi.toFixed(4):'—'}</td><td class="${done?'done':'wait'}">${done?'完整结果':'评分中 / 等待参考库'}</td></tr>`}).join('');}
+async function load(){try{const res=await fetch(base+'latest.json?t='+Date.now(),{cache:'no-store'});if(!res.ok)throw Error(res.status);report=await res.json();render();}catch(e){document.getElementById('state').textContent='最新进度暂时未能读取，将自动重试。';}}
+document.getElementById('bench').onchange=render;document.getElementById('scope').onchange=render;load();setInterval(load,60000);
+</script></main></html>

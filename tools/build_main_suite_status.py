@@ -1169,7 +1169,7 @@ def render(status):
     return f'''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="pixelworld-updated" content="{status['updated_utc']}"><meta name="pixelworld-protocol" content="pixelworld-main-suite-20261124">
 <title>PixelWorld · 主实验</title><link rel="stylesheet" href="formal.css"><style>.native-row th,.native-row td{{background:#f1f6ff}}.native-row th{{color:#24538c}}details summary{{font-size:14px}}table td{{min-width:180px}}table th:first-child{{min-width:180px}}</style><body><header><nav><strong><a href="index.html">PixelWorld</a></strong>
-<span><a href="image_benchmarks.html">Image benchmarks</a><a href="analyses.html">分析进度</a><a href="cost_effects.html">成本与效果</a><a href="supplementary_results.html">WorldArena2 / PhyGround</a><a href="pixelworld-index.html">历史总览</a>
+<span><a href="image_benchmarks.html">Image benchmarks</a><a href="quality_full.html">全量 MUSIQ / JEDi</a><a href="analyses.html">分析进度</a><a href="cost_effects.html">成本与效果</a><a href="supplementary_results.html">WorldArena2 / PhyGround</a><a href="pixelworld-index.html">历史总览</a>
 <a href="robojudge.html">RoboJudge · 历史</a><a href="https://huggingface.co/datasets/HuggingFriends/PixelWorld">视频与 Trace</a>
 <a href="https://github.com/SiYuanJasperMa/PixelWorld">GitHub</a></span></nav></header>
 <main><p class="eyebrow">CODING AGENTS AS PIXEL WORLD MODELS</p><h1>主实验</h1>
