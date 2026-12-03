@@ -18,3 +18,7 @@ def test_real_network_operations_are_still_rejected():
                     "python generate.py; /usr/bin/curl https://example.com",
                     "python - <<'PY'\nrequests.get('https://example.com')\nPY"]:
         assert invokes_network(command)
+
+def test_network_shell_calls_inside_python_are_still_rejected():
+    assert invokes_network("python - <<'PY'\nimport os\nos.system('curl https://example.com')\nPY")
+    assert invokes_network("cat > generate.py <<'PY'\nimport subprocess\nsubprocess.run(['curl', 'https://example.com'])\nPY")

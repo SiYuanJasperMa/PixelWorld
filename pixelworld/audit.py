@@ -45,6 +45,25 @@ def invokes_network(command: str) -> bool:
     # Keep the existing Python network API check on the original source.
     python_network = re.search(r"\b(?:requests\.(?:get|post|request)|socket\.connect|urllib\.request\.urlopen)\s*\(", command, re.I)
     for start, source in reversed(list(_python_sections(shell, include_written=True, compound=True))):
+        try:
+            tree = ast.parse(textwrap.dedent(source))
+        except SyntaxError:
+            tree = None
+        for node in ast.walk(tree) if tree is not None else ():
+            if not isinstance(node, ast.Call) or not node.args:
+                continue
+            function = ast.unparse(node.func)
+            if function not in {'os.system', 'os.popen', 'subprocess.run', 'subprocess.call',
+                                'subprocess.Popen', 'subprocess.check_call', 'subprocess.check_output'}:
+                continue
+            try:
+                value = ast.literal_eval(node.args[0])
+            except (ValueError, TypeError):
+                continue
+            if isinstance(value, (list, tuple)) and all(isinstance(part, str) for part in value):
+                value = shlex.join(value)
+            if isinstance(value, str) and NETWORK_PATTERN.search(value):
+                python_network = True
         shell = shell[:start] + ' ' * len(source) + shell[start + len(source):]
     return bool(NETWORK_PATTERN.search(shell) or python_network)
 
