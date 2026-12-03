@@ -108,6 +108,11 @@ runs. Only the model block and the run root change.
    case; do not rerun cases for quality. Each case writes `run_manifest.json`
    (`status`, `validation.pass`), `workspace/frames/00.png` and the full trace.
    Concurrency is `max_concurrency` (Claude used 16 on a 32-core host).
+   **Memory**: give the launcher process at least ~1 GB per concurrent case. On
+   2026-12-02/03 the Claude runs were launched under a 4 GB process memory limit
+   (cgroup), the kernel OOM-killed the models' `generate.py` hundreds of times, and
+   the affected cases (OmniPhys valid 119, PhyEditBench 33) were archived and rerun
+   with a 20 GB limit. Check `journalctl -k | grep oom-kill` after a run.
 5. **Package for scoring**:
    ```bash
    python tools/package_phyeditbench_for_eval.py <runs_root>/<model_key>/vision-agent \
