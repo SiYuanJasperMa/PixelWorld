@@ -111,8 +111,14 @@ runs. Only the model block and the run root change.
    **Memory**: give the launcher process at least ~1 GB per concurrent case. On
    2026-12-02/03 the Claude runs were launched under a 4 GB process memory limit
    (cgroup), the kernel OOM-killed the models' `generate.py` hundreds of times, and
-   the affected cases (OmniPhys valid 119, PhyEditBench 33) were archived and rerun
-   with a 20 GB limit. Check `journalctl -k | grep oom-kill` after a run.
+   the affected cases (OmniPhys valid 119, PhyEditBench 33) were archived and rerun.
+   The reruns use a launcher limit of 14 GB (OmniPhys, 16 concurrent) and 9 GB
+   (PhyEditBench, 6 concurrent), kept well below host RAM (32 GB): an unbounded
+   limit let one runaway `generate.py` (15-19 GB in a single allocation) exhaust
+   the host. With a bounded limit a runaway script is killed on its own and the
+   model sees `Killed` and retries smaller; a kill of a normal-sized (~2-3 GB)
+   script means the limit is too tight and that case should be rerun.
+   Check `journalctl -k | grep oom-kill` after a run.
 5. **Package for scoring**:
    ```bash
    python tools/package_phyeditbench_for_eval.py <runs_root>/<model_key>/vision-agent \
