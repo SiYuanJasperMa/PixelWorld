@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PixelWorld · Image benchmarks</title>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,sans-serif;color:#202633;background:#f5f6f8}*{box-sizing:border-box}body{margin:0}main{max-width:1280px;margin:auto;padding:32px 24px}a{color:#315cc6;text-decoration:none}a:hover{text-decoration:underline}h1{font-size:32px;margin:20px 0 10px}h2{margin:0;font-size:24px}.muted{color:#647084}.lead{max-width:920px;line-height:1.7}nav{display:flex;gap:12px;margin:24px 0;flex-wrap:wrap}nav a{padding:10px 16px;border:1px solid #dce1e9;border-radius:10px;background:white}.bench{margin:32px 0 48px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}.card{background:white;border:1px solid #dfe4ec;border-radius:14px;padding:20px}.card h3{font-size:18px;margin:0 0 8px}.pill{display:inline-block;background:#eef2f8;color:#4b5b74;padding:4px 9px;border-radius:6px;font-size:12px}.complete{color:#196943;background:#e7f6ed}.running{color:#315cc6;background:#ebf0fc}.unverified{color:#8c5b16;background:#fff2dd}.preview{display:block;width:100%;height:245px;object-fit:contain;background:#f7f8fa;border-radius:9px;margin:18px 0}.placeholder{height:245px;display:flex;align-items:center;justify-content:center;border:1px dashed #dce1e9;border-radius:9px;margin:18px 0;color:#8792a3}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.stat{background:#f7f8fa;border-radius:8px;padding:10px;font-size:13px}.stat b{display:block;font-size:16px;margin-top:4px}.links{display:flex;gap:16px;flex-wrap:wrap;font-size:13px}.source img{max-height:200px;max-width:100%;border-radius:8px}.source{margin:18px 0}#sync{font-size:13px;line-height:1.7}.case{font-size:12px;overflow-wrap:anywhere}.note{font-size:13px;line-height:1.7}
+</style></head><body><main>
+<a href="index.html">← PixelWorld 总览</a><h1>Image benchmarks</h1>
+<p class="lead muted">PhyEditBench TypeE：预测原图中物理事件发生后的状态。OmniPhys：根据物理描述直接生成图片。沿用 PixelWorld Codex harness，输出由代码直接计算 RGB 像素。</p>
+<nav><a href="?benchmark=phyeditbench">PhyEditBench · Image edit</a><a href="?benchmark=omniphys">OmniPhys · Text to image</a><a href="?">全部</a></nav>
+<p id="sync" class="muted">正在读取 HF 最新进度…</p><div id="content"></div>
+</main><script>
+const base='https://huggingface.co/datasets/HuggingFriends/PixelWorld/resolve/main/';
+const escapeText=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const number=v=>v==null?'—':Number(v).toLocaleString('zh-CN');
+const fileUrl=p=>base+p.split('/').map(encodeURIComponent).join('/');
+const selected=new URLSearchParams(location.search).get('benchmark');
+const states={complete:'已通过验收',running:'生成中',pending:'待生成',unverified:'待核验'};
+function render(data){
+ const sections=[];
+ for(const b of data.benchmarks){
+  if(selected&&selected!==b.id)continue;
+  const cards=b.models.flatMap(m=>m.cases.map(r=>{
+   const u=r.usage||{};
+   const preview=r.thumbnail_jpg||r.preview_png;
+   const image=preview?`<a href="${fileUrl(r.preview_png||preview)}" target="_blank" rel="noopener"><img class="preview" src="${fileUrl(preview)}" alt="${escapeText(m.label)} 输出图片"></a>`:'<div class="placeholder">图片完成验收后自动显示</div>';
+   const links=[];
+   if(r.preview_png)links.push(`<a href="${fileUrl(r.preview_png)}" target="_blank" rel="noopener">原尺寸图片 ↗</a>`);
+   if(r.code)links.push(`<a href="${fileUrl(r.code)}" target="_blank" rel="noopener">生成代码 ↗</a>`);
+   if(r.record)links.push(`<a href="${fileUrl(r.record)}" target="_blank" rel="noopener">案例与记录 ↗</a>`);
+   if(r.trace)links.push(`<a href="${fileUrl(r.trace)}" target="_blank" rel="noopener">完整 Trace ↓</a>`);
+   const phase=preview&&r.state!=='complete'?'候选预览 · 生成中，未验收':states[r.state]||'待核验';
+   return `<article class="card"><h3>${escapeText(m.label)}</h3><p class="muted note">${escapeText(m.route)}</p><span class="pill ${escapeText(r.state)}">${phase}</span>${image}<p class="case muted">${escapeText(r.case)} · ${r.width} × ${r.height}</p><div class="stats"><div class="stat">Input tokens<b>${number(u.input_tokens)}</b></div><div class="stat">Output tokens<b>${number(u.output_tokens)}</b></div><div class="stat">Cached input<b>${number(u.cached_input_tokens)}</b></div><div class="stat">耗时<b>${r.duration_seconds==null?'—':(r.duration_seconds/60).toFixed(1)+' 分钟'}</b></div></div><div class="links">${links.join('')}</div></article>`;
+  })).join('');
+  const input=b.input_png?`<details class="source"><summary>查看输入原图</summary><a href="${fileUrl(b.input_png)}" target="_blank" rel="noopener"><img src="${fileUrl(b.input_png)}" alt="输入原图"></a></details>`:'';
+  const body=`<h2>${escapeText(b.title)}</h2><p class="muted">${escapeText(b.description)}</p><p class="note muted">正式范围 ${b.full_cases} 条；${b.historical?'历史 smoke，保留记录':'当前为小批 smoke；全量生成尚未启动，官方评分待进行'}。</p>${input}<div class="grid">${cards}</div>`;
+  sections.push(b.historical?`<details class="bench"><summary>历史 OmniPhys test smoke</summary>${body}</details>`:`<section class="bench">${body}</section>`);
+ }
+ document.getElementById('content').innerHTML=sections.join('');
+ document.getElementById('sync').textContent='最新数据：'+new Date(data.updated_utc).toLocaleString('zh-CN')+' · 每 30 秒自动刷新';
+}
+let busy=false;
+async function refresh(){if(busy)return;busy=true;try{const r=await fetch(base+'live/image_benchmarks_progress.json?_='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HF 暂未返回进度');const d=await r.json();if(d.schema!=='pixelworld-image-benchmarks-v1')throw new Error('进度格式不匹配');render(d);}catch(e){document.getElementById('sync').textContent='正在重试读取进度：'+e.message;}finally{busy=false;}}
+refresh();setInterval(refresh,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+</script></body></html>

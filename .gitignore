@@ -31,3 +31,7 @@ research/**/official_repo/
 research/phaselock_phygen_audit/
 research/vbench_i2v_t2v_audit/
 research/video_editing_benchmarks/
+
+# Image benchmark inputs and generated delivery archives
+/inputs/
+/deliveries/

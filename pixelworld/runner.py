@@ -72,6 +72,16 @@ def generation_task_text(track: str, spec: dict, *, legacy: bool = False,
                 'If you revise the video, save each revised candidate before continuing. '
                 + ('Visual image tools are available.\n' if track == 'vision-agent' else
                    'The source is available through local code and numeric RGB operations; visual image tools are disabled.\n'))
+    elif spec['task_type'] == 't2i':
+        text = ('Generate the RGB image requested in `prompt.txt`, following `GENERATION_RULES.md` and `task_spec.json`. '
+                'There is no input image. Choose your own approach. '
+                + ('Visual image tools are available; choose whether to inspect your output.\n' if track == 'vision-agent'
+                   else 'Visual image tools are disabled.\n'))
+    elif spec['task_type'] == 'image_edit':
+        text = ('Edit the source image `first_frame.png` as requested in `prompt.txt`, following `GENERATION_RULES.md`. '
+                'You must create and run `generate.py`, and call `artifact_io.save(...)` at least once before finishing. '
+                + ('Visual image tools are available.\n' if track == 'vision-agent' else
+                   'The source is available through local code and numeric RGB operations; visual image tools are disabled.\n'))
     elif spec['task_type'] == 't2v':
         text = ('Generate the RGB video requested in `prompt.txt`, following `GENERATION_RULES.md` and `task_spec.json`. '
                 'There is no input image. Choose your own approach. '
@@ -515,7 +525,7 @@ def run_case(config: Benchmark, model_key: str, track: str, case_id: str, attemp
     if (controlled and model.provider.type != 'google_subscription'
             and (spec['task_type'],spec['width'],spec['height'],spec['fps'],spec['frames']) != ('i2v',1280,720,24,120)):
         raise ValueError('Controlled native clients require the standard Physics-IQ media contract')
-    has_image = spec["task_type"] in ("i2v", "v2v", "video_edit")
+    has_image = spec["task_type"] in ("i2v", "v2v", "video_edit", "image_edit")
     if (has_image and not (source / "first_frame.png").is_file()) or not (source / "prompt.txt").is_file():
         raise FileNotFoundError(f"Missing prepared input for case {case_id}: {source}")
     run = run_path(config, model, track, case_id, attempt)

@@ -871,6 +871,8 @@ def generation_bar(counts, expected):
 
 
 def render(status):
+    from tools.image_benchmark_dashboard import render_section
+    image_section = render_section(status)
     def display_score(key, score):
         digits = {'physics_iq': 2, 'pcve': 3, 'rbench': 3, 'phygenbench': 4}[key]
         return f'{score:.{digits}f}'
@@ -1167,7 +1169,7 @@ def render(status):
     return f'''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="pixelworld-updated" content="{status['updated_utc']}"><meta name="pixelworld-protocol" content="pixelworld-main-suite-20261124">
 <title>PixelWorld · 主实验</title><link rel="stylesheet" href="formal.css"><style>.native-row th,.native-row td{{background:#f1f6ff}}.native-row th{{color:#24538c}}details summary{{font-size:14px}}table td{{min-width:180px}}table th:first-child{{min-width:180px}}</style><body><header><nav><strong><a href="index.html">PixelWorld</a></strong>
-<span><a href="analyses.html">分析进度</a><a href="cost_effects.html">成本与效果</a><a href="supplementary_results.html">WorldArena2 / PhyGround</a><a href="pixelworld-index.html">历史总览</a>
+<span><a href="image_benchmarks.html">Image benchmarks</a><a href="analyses.html">分析进度</a><a href="cost_effects.html">成本与效果</a><a href="supplementary_results.html">WorldArena2 / PhyGround</a><a href="pixelworld-index.html">历史总览</a>
 <a href="robojudge.html">RoboJudge · 历史</a><a href="https://huggingface.co/datasets/HuggingFriends/PixelWorld">视频与 Trace</a>
 <a href="https://github.com/SiYuanJasperMa/PixelWorld">GitHub</a></span></nav></header>
 <main><p class="eyebrow">CODING AGENTS AS PIXEL WORLD MODELS</p><h1>主实验</h1>
@@ -1177,6 +1179,7 @@ def render(status):
 <p class="small muted">只有评完全部样本才显示总分。RBench 使用官方 GPT 评测流程，VLM替换为 GPT-6.1-Sol；五项rubric、覆盖规则和分数计算保持官方代码。主分按官方汇总归一化：(原始分−1)/4，范围0–1。
 PhyGenBench 为 GPT-6.1-Sol 三阶段 MCQ 适配，不与原评测器分数混排。PCVE 采用 Full 129；PES 校准与论文参照见详情页。</p>
 <p class="small muted">原生 GPT-6.2-Astra 单独标记 Codex 0.172.0 / high / default；其余主队列冻结为 Codex 0.169.0。原生进度按跨批次去重样本计数，未完成官方全套评测时不显示总分。待补齐不代表已发任务，继续生成需在已授权额度内。</p>
+{image_section}
 <h2>成本与物理分 · 主实验和分析设置</h2>
 <p><a href="cost_score_plots.html">查看四个 benchmark 的成本—分数图及数据 →</a></p>
 <p><a href="coding_agent_fvd.html">Coding agents 四组分布 FVD</a> · <a href="video_quality_baselines.html">视频基线的真实度与四组分布 FVD</a> · <a href="pcve_source_fvd.html">PCVE 编辑前参考分布 FVD</a> · <a href="rbench_rovidx_fvd.html">RBench / RoVid-X 分布 FVD</a></p>

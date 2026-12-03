@@ -64,3 +64,5 @@ The [November 17 freeze](FINAL_EXPERIMENT_PROTOCOL.md),
 [old main protocol](MAIN_EXPERIMENT_PROTOCOL.md), RoboJudge, Pi/DSH and Flash
 records remain for provenance. Historical deployment URLs are not current
 publishing targets. Use the current main suite and add-model runbook for new runs.
+
+Image benchmark collaborators: [Kimi / Qwen image generation and editing runbook](RUN_IMAGE_BENCHMARKS.md).

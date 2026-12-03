@@ -162,3 +162,5 @@ licenses for [Physics-IQ](https://github.com/google-deepmind/physics-IQ-benchmar
 [Codex](https://github.com/openai/codex).
 
 Per-case analysis and figure assets: [writer guide](docs/CASE_ANALYSIS_WRITER_GUIDE.md).
+
+Image generation and editing: [Kimi/Qwen full image benchmark runbook](docs/RUN_IMAGE_BENCHMARKS.md) — PhyEditBench TypeE (238) and OmniPhys validation (274), standard Codex harness and complete ZIP delivery.
