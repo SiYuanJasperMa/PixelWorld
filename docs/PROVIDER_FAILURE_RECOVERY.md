@@ -69,3 +69,19 @@ histories can exceed the former 30 MB transport guard while fitting the model
 context; a local pre-sampling refusal is infrastructure evidence. Keep older
 listeners alive for existing requests when moving future dispatch to a revised
 bridge, and register every retained segment with the archiver.
+
+For long matrices, a stable loopback frontend can keep serving new requests
+while a previous backend finishes its already admitted streams. Launch it with
+`python -m pixelworld.segmented_responses_router --help`. Supply a private
+backend argv JSON, log root, state file and local key file. The frontend starts
+an independent 64 GiB backend segment when the current segment fills, preserves
+the original segment and existing requests, and stops a retired backend only
+after both frontend streams and backend reservations reach zero.
+
+The router forwards request and response bytes unchanged. It retries only an
+HTTP 503 storage refusal explicitly marked `upstream_sampling_started: false`,
+before response headers or bytes reach the client. A service error, a storage
+failure after sampling, or an interrupted stream is never replayed. The local
+refusal input and response are retained. Register every segment from the router
+state with the closed-run archiver; changing future dispatch must leave earlier
+listeners available for existing clients.

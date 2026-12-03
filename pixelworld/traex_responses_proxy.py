@@ -198,7 +198,7 @@ class Bridge(BaseHTTPRequestHandler):
             return self.json_reply(404,{'error':{'message':'Unknown path'}})
         rid='resp_'+uuid.uuid4().hex
         record={'id':rid,'started':time.time()}
-        stream_started=False;emit=None;native_events=[];upstream=None;s=None;auth='';usage=None
+        stream_started=False;emit=None;native_events=[];upstream=None;s=None;auth='';usage=None;upstream_sampling_started=False
         budget=getattr(self.server,'spool_budget',None);leased=False
         def save_log(suffix, value, raw=False):
             writer=getattr(self.server,'cloud_log_writer',None)
@@ -243,6 +243,8 @@ class Bridge(BaseHTTPRequestHandler):
             save_log('native.json',payload)
             s=requests.Session();s.trust_env=False
             def reopen():
+                nonlocal upstream_sampling_started
+                upstream_sampling_started=True
                 return s.post(self.server.upstream,headers=headers,json=payload,stream=True,timeout=(10,self.server.upstream_read_timeout))
             upstream=reopen()
             record['http_status']=upstream.status_code
@@ -376,7 +378,7 @@ class Bridge(BaseHTTPRequestHandler):
                     emit('response.failed',response={'id':rid,'object':'response','created_at':int(record['started']),
                          'status':'failed','model':record.get('model'),'output':[],
                          'usage':usage,'error':{'code':'upstream_error','message':str(e)[:1000]},'incomplete_details':None})
-                else:self.json_reply(503 if str(e).startswith('storage_backpressure:') else 502,{'error':{'message':str(e)[:1000]}})
+                else:self.json_reply(503 if str(e).startswith('storage_backpressure:') else 502,{'error':{'message':str(e)[:1000]},'upstream_sampling_started':upstream_sampling_started})
             except Exception:pass
         finally:
             if upstream is not None:upstream.close()
