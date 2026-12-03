@@ -53,3 +53,19 @@ Static audit recovery uses `tools.revalidate_audit_failures`: it accepts only a 
 Single-line literal Python replacements are lexed as code only when the literal body parses exactly without escape expansion. Division operators are exempt; quoted paths inside the replacement remain audited. Recovery may also remove a stale storage classification when the CLI actually exited successfully, its final native turn completed without a later error, no watchdog interrupted it, and the unchanged artifacts pass current validation. It does not accept an interrupted turn or bypass other access, output, or budget checks.
 
 Audit recovery also refreshes the derived recording index after verifying its run identity and original rollout hash. It preserves the previous index and manifest, removes only stale generation/audit or resolved interruption flags, and retains actual missing-data and unmatched-tool issues. This updates neither raw messages nor generated pixels and does not grant training readiness. If a derived export cannot be refreshed, the verified generation remains complete and the metadata refresh is reported as deferred.
+
+Python replacement snippets may inherit indentation from their surrounding
+function, or end at an empty assignment such as `base=`. The audit normalizes
+only that lexical context before identifying division operators; actual quoted
+paths remain audited. Recovery preserves the original failed manifest, code,
+pixels and raw trajectory, and accepts only normal closed CLI turns whose
+other artifact and access checks pass. This avoids spending another model
+attempt on an already valid RGB delivery.
+
+The standard bridge request-body ceiling is now **128 MiB**, independently of
+the 64 GiB log-segment budget and 128,000-token per-response fallback. Explicit
+`--max-request-bytes` values remain supported. Large native-resolution image
+histories can exceed the former 30 MB transport guard while fitting the model
+context; a local pre-sampling refusal is infrastructure evidence. Keep older
+listeners alive for existing requests when moving future dispatch to a revised
+bridge, and register every retained segment with the archiver.

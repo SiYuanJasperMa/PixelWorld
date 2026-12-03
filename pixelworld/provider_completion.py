@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 DEFAULT_PROVIDER_MAX_OUTPUT_TOKENS = 128000
+DEFAULT_PROVIDER_MAX_REQUEST_BYTES = 128 * 1024 * 1024
 
 
 def terminal_status(finish_reason: str | None) -> tuple[str, dict | None]:

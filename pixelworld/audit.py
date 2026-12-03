@@ -8,6 +8,7 @@ import re
 import shlex
 import shutil
 import tokenize
+import textwrap
 import wave
 
 import numpy as np
@@ -283,6 +284,33 @@ def _sed_delimiter_positions(command: str) -> set[int]:
     return positions
 
 
+def _embedded_python_body(value: str) -> str | None:
+    """Recognize code literals whose first line lost the surrounding indent."""
+    candidates = [value, textwrap.dedent(value)]
+    lines = value.splitlines(keepends=True)
+    nonempty = [i for i, line in enumerate(lines) if line.strip()]
+    if len(nonempty) > 1:
+        first = nonempty[0]
+        remainder = [lines[i] for i in nonempty[1:]]
+        margin = min(len(line) - len(line.lstrip(' \t')) for line in remainder)
+        if margin and not lines[first].startswith((' ', '\t')):
+            aligned = list(lines)
+            aligned[first] = ' ' * margin + aligned[first]
+            candidates.append(textwrap.dedent(''.join(aligned)))
+    for candidate in candidates:
+        # Replacement literals can end at an assignment boundary because the
+        # surrounding file supplies its value. Complete only that exact empty
+        # RHS for lexical inspection; this introduces no new path characters.
+        if re.search(r'(?<![=!<>])=\s*$', candidate):
+            candidate = candidate.rstrip() + 'None'
+        try:
+            ast.parse(candidate)
+        except (SyntaxError, ValueError):
+            continue
+        return candidate
+    return None
+
+
 def _division_positions(body: str, *, embedded: bool = False) -> set[int]:
     offsets = [0]
     for line in body.splitlines(keepends=True):
@@ -308,8 +336,10 @@ def _division_positions(body: str, *, embedded: bool = False) -> set[int]:
                 decoded = ast.literal_eval(token.string)
                 if not isinstance(decoded, str):
                     continue
-                ast.parse(decoded)
             except (SyntaxError, ValueError):
+                continue
+            parsed = _embedded_python_body(decoded)
+            if parsed is None:
                 continue
             # Escaped newlines/quotes in a literal generated-code block change
             # character offsets. Slash order remains exact unless an escape
@@ -318,9 +348,10 @@ def _division_positions(body: str, *, embedded: bool = False) -> set[int]:
             decoded_slashes = [i for i, char in enumerate(decoded) if char == '/']
             if len(raw_slashes) != len(decoded_slashes):
                 continue
-            source_positions = dict(zip(decoded_slashes, raw_slashes))
+            parsed_slashes = [i for i, char in enumerate(parsed) if char == '/']
+            source_positions = dict(zip(parsed_slashes, raw_slashes))
             divisions.update(start + len(quote) + source_positions[index]
-                             for index in _division_positions(decoded, embedded=True))
+                             for index in _division_positions(parsed, embedded=True))
     return divisions
 
 

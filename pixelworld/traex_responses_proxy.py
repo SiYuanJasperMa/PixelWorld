@@ -5,7 +5,7 @@ from pathlib import Path
 import requests
 
 ROOT = Path(__file__).resolve().parent
-from pixelworld.provider_completion import DEFAULT_PROVIDER_MAX_OUTPUT_TOKENS, native_output_limit, terminal_status
+from pixelworld.provider_completion import DEFAULT_PROVIDER_MAX_OUTPUT_TOKENS, DEFAULT_PROVIDER_MAX_REQUEST_BYTES, native_output_limit, terminal_status
 from pixelworld.log_storage import add_storage_arguments, resolve_storage_arguments
 MODEL_CONFIG = {}
 MODELS = {}
@@ -408,7 +408,7 @@ def main():
     p.add_argument('--log-dir',type=Path,default=Path.cwd()/'runs/traex_proxy_logs')
     p.add_argument('--upstream-read-timeout',type=float,default=180)
     p.add_argument('--queue-retry-delay',type=float,default=0)
-    p.add_argument('--max-request-bytes',type=int,default=30_000_000)
+    p.add_argument('--max-request-bytes',type=int,default=DEFAULT_PROVIDER_MAX_REQUEST_BYTES)
     p.add_argument('--default-max-output-tokens',type=int,default=DEFAULT_PROVIDER_MAX_OUTPUT_TOKENS)
     add_storage_arguments(p)
     args=resolve_storage_arguments(p.parse_args(),p)
