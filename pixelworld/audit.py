@@ -39,8 +39,33 @@ def invokes_subagent(command: str) -> bool:
     return bool(SUBAGENT_PATTERN.search(command))
 
 
+HEREDOC_START = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+PYTHON_HEREDOC = re.compile(r"(?:\bpython3?\b[^\n<]*<<|>\s*\S+\.py\b[^\n]*<<|<<[^\n]*>\s*\S+\.py\b)")
+PYTHON_NETWORK_CALL = re.compile(
+    r"\b(?:requests\.(?:get|post|request)|socket\.connect|urllib\.request\.urlopen)\s*\(")
+
+
+def _without_python_heredoc_bodies(command: str) -> str:
+    """Drop here-document bodies that are Python source (fed to python or written
+    to a .py file). They are code, not shell commands, so a Python line such as
+    `nc, _ = f()` must not count as a shell `nc` invocation. Python network calls
+    inside them are still caught by PYTHON_NETWORK_CALL on the full text."""
+    out, delimiter = [], None
+    for line in command.split('\n'):
+        if delimiter is not None:
+            if line.strip() == delimiter:
+                delimiter = None
+            continue
+        out.append(line)
+        match = HEREDOC_START.search(line)
+        if match and PYTHON_HEREDOC.search(line):
+            delimiter = match.group(2)
+    return '\n'.join(out)
+
+
 def invokes_network(command: str) -> bool:
-    return bool(NETWORK_PATTERN.search(command))
+    return bool(PYTHON_NETWORK_CALL.search(command)
+                or NETWORK_PATTERN.search(_without_python_heredoc_bodies(command)))
 
 
 def canonicalize_tensor(workspace: Path, logs: Path, media: dict | None = None) -> dict | None:
