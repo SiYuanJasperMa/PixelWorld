@@ -24,8 +24,8 @@ SUBAGENT_PATTERN = re.compile(
     re.I | re.M,
 )
 NETWORK_PATTERN = re.compile(
-    r"(?:^|&&|\|\||;)\s*(?:env\s+\S+\s+)*(?:\S*/)?(?:curl|wget|nc|ncat)\b"
-    r"(?!\s*(?:\*\*|//|<<|>>|[+\-*/%&|^])?=)|"
+    r"(?:^|&&|\|\||;)\s*(?:env\s+)?(?:[A-Za-z_]\w*=\S+\s+)*(?:\S*/)?(?:curl|wget|nc|ncat)(?=\s|$|[;&|])"
+    r"(?!\s*(?:\(|(?:\*\*|//|<<|>>|[+\-*/%&|^])?=))|"
     r"\b(?:requests\.(?:get|post|request)|socket\.connect|urllib\.request\.urlopen)\s*\(",
     re.I | re.M,
 )
@@ -40,7 +40,13 @@ def invokes_subagent(command: str) -> bool:
 
 
 def invokes_network(command: str) -> bool:
-    return bool(NETWORK_PATTERN.search(command))
+    shell = _unwrap_shell(command)
+    # Python heredoc bodies are source code, not shell executable paths.
+    # Keep the existing Python network API check on the original source.
+    python_network = re.search(r"\b(?:requests\.(?:get|post|request)|socket\.connect|urllib\.request\.urlopen)\s*\(", command, re.I)
+    for start, source in reversed(list(_python_sections(shell, include_written=True, compound=True))):
+        shell = shell[:start] + ' ' * len(source) + shell[start + len(source):]
+    return bool(NETWORK_PATTERN.search(shell) or python_network)
 
 
 def canonicalize_tensor(workspace: Path, logs: Path, media: dict | None = None) -> dict | None:

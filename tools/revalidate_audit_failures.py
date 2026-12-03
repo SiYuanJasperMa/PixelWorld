@@ -1,4 +1,4 @@
-"""Recover closed, valid deliveries rejected only by the old static path audit."""
+"""Recover closed, valid deliveries rejected by obsolete static audit matches."""
 from __future__ import annotations
 
 import argparse
@@ -24,7 +24,7 @@ def recover(run: Path, *, apply=False, original_run: Path | None = None) -> dict
         and not m.get('watchdog')
         and _provider_infra_failure(run/'logs/events.jsonl') is None
         and 'turn.completed' in old.get('terminal_events', []))
-    if (m.get('status')!='failed' or not old.get('outside_workspace_command_paths')
+    if (m.get('status')!='failed' or not (old.get('outside_workspace_command_paths') or old.get('network_commands'))
             or (exit_status != 0 and not terminal_shutdown_verified(run/'logs/events.jsonl', exit_status))
             or (old.get('infra_error') and not resolved_storage_retry)
             or (m.get('stop_reason') and not resolved_storage_retry)
@@ -123,7 +123,7 @@ def recover(run: Path, *, apply=False, original_run: Path | None = None) -> dict
     if not result['pass']:return {**row,'remaining_validation':result}
     if path.read_bytes()!=before or any(sha256(workspace/n)!=digest for n,digest in hashes.items()):
         return {**row,'reason':'source_changed_during_validation'}
-    row.update(eligible=True,removed_flags=old['outside_workspace_command_paths'],source_hashes=hashes)
+    row.update(eligible=True,removed_flags=old.get('outside_workspace_command_paths',[]),source_hashes=hashes)
     if apply:
         backup=logs/'run_manifest_before_audit_revalidation.json'
         if not backup.exists():
