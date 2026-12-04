@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import html
 import json
+import math
 from pathlib import Path
 
 from pixelworld.util import atomic_json, utc_now
@@ -23,6 +24,27 @@ MAIN = {'main720p24fps', 'standard720p24fps', 't2v720p24fps'}
 
 def read(path):
     return json.loads(path.read_text()) if path.is_file() else {}
+
+
+def reported_cost(row):
+    """Keep explicit cache estimates distinct from unchanged API counters."""
+    if 'reported_cost_usd' not in row:
+        return row.get('actual_cache_cost_usd'), 'recorded_cache'
+    basis = row.get('reported_cost_basis')
+    if basis == 'recorded_cache':
+        if row['reported_cost_usd'] != row.get('actual_cache_cost_usd'):
+            return None, 'invalid_recorded_cost'
+    elif basis == 'assumed_cache':
+        rate = row.get('reported_assumed_cache_hit_rate')
+        if (type(rate) not in (float, int) or not math.isfinite(rate) or not 0 <= rate <= 1
+                or not row.get('cost_estimate_note')):
+            return None, 'undocumented_cache_estimate'
+    else:
+        return None, 'unknown_reported_cost_basis'
+    value = row['reported_cost_usd']
+    if value is not None and (type(value) not in (float, int) or not math.isfinite(value)):
+        return None, 'invalid_reported_cost'
+    return value, basis
 
 
 def collect(costs, main, analysis=None):
@@ -59,13 +81,13 @@ def collect(costs, main, analysis=None):
             reason = 'matched GPT-6.1-Sol analysis aggregate pending; GPT-5.5 excluded'
         elif not isinstance(score, (float, int)):
             reason = 'full-scope score pending'
-        cost = row.get('actual_cache_cost_usd')
+        cost, cost_basis = reported_cost(row)
         if not isinstance(cost, (float, int)) or cost <= 0 or row.get('usage_missing_cases', 0):
             reason = reason or 'complete token accounting unavailable'
         if reason:
             excluded.append({'benchmark': bench, 'model': model, 'condition': row.get('condition'), 'reason': reason})
             continue
-        row.update(score=score, cost_usd=cost, is_main=is_main,
+        row.update(score=score, cost_usd=cost, is_main=is_main, cost_basis=cost_basis,
                    score_source=('current_main_suite' if is_main else
                                  'current_analysis_scope' if assessed else 'verified_analysis_cost_snapshot'))
         rows.append(row)
@@ -144,7 +166,10 @@ def draw(bench, rows, output):
     if setting_legend:
         fig.legend(handles=setting_legend, loc='lower center', bbox_to_anchor=(.5, .105),
                    ncol=4, frameon=False, fontsize=7)
-    fig.text(.04, .055, 'Measured full-cohort scores; official Standard tariffs and recorded cache use. ', fontsize=7, color='#64748b')
+    note = ('* GPT-6.1-Sol main: 95% cache estimate; other points use recorded cache.'
+            if any(r['cost_basis'] == 'assumed_cache' for r in rows)
+            else 'Measured full-cohort scores; official Standard tariffs and recorded cache use.')
+    fig.text(.04, .055, note, fontsize=7, color='#64748b')
     fig.text(.04, .03, 'Bubble area: output pixel volume. Lines: one-factor changes. Retry, tool/GPU, and judge costs excluded.', fontsize=7, color='#64748b')
     fig.tight_layout(rect=(0, .19, 1, 1))
     for ext in ('svg', 'png', 'pdf'):
@@ -163,8 +188,14 @@ def build(web, main_path, output=None):
     public_rows = [{k: r.get(k) for k in ('benchmark', 'condition', 'model', 'track', 'score', 'cost_usd',
                     'complete', 'expected', 'reported_cache_hit_rate', 'price_source',
                     'price_document_sha256', 'price_checked_utc', 'pricing_basis', 'cost_audit', 'score_source')} for r in rows]
+    for public, row in zip(public_rows, rows):
+        public.update({k: row.get(k) for k in ('cost_basis', 'reported_assumed_cache_hit_rate',
+                                             'actual_cache_cost_usd', 'cost_estimate_note')})
+    estimates = [r for r in public_rows if r['cost_basis'] == 'assumed_cache']
     proof = {'updated_utc': utc_now(), 'main_snapshot_utc': main.get('updated_utc'),
-             'cost_snapshot_epoch': costs.get('updated_at'), 'cache_assumption': None, 'cache_basis': 'reported_api_counters',
+             'cost_snapshot_epoch': costs.get('updated_at'), 'cache_assumption': None,
+             'cache_basis': 'recorded_with_marked_estimates' if estimates else 'reported_api_counters',
+             'explicit_cache_estimates': estimates,
              'cost_snapshot_sha256': hashlib.sha256(costs_path.read_bytes()).hexdigest(),
              'main_snapshot_sha256': hashlib.sha256(main_path.read_bytes()).hexdigest(),
              'rows': public_rows, 'excluded': excluded, 'baseline_cost_score_pairs_verified': False,
@@ -178,12 +209,15 @@ def build(web, main_path, output=None):
             '<main><a href="index.html">← 主实验</a> · <a href="analyses.html">分析进度</a><h1>成本与物理效果</h1>'
             '<p>横轴：每个有效视频的 API 成本估计；纵轴：benchmark 分数。颜色表示模型，形状表示设置，点面积表示输出像素量。'
             '使用实际全量评分，按记录的实际缓存命中和官方未折扣 API 单价计算。失败重试、工具/GPU及评测费用另计；未评完或用量不齐的条件不补点。</p>'
+            + ('<p><b>* GPT-6.1-Sol · Physics-IQ 主实验：缓存记录异常，成本按 95% 缓存命中率估算。'
+               '原始计数保留在审计数据；其余组使用实际记录。</b></p>' if estimates else '') +
             f'<p>当前可绘制 {proof["plotted_rows"]} 个实测设置；Text 对比仅用表格呈现。{len(excluded)} 个设置待完整评测或用量核验。PhyGenBench 只使用当前 GPT-6.1-Sol 适配，旧 GPT-5.5 分不混入。'
             'Video baseline 的论文分数保留在主表；未核实其同批生成设置与费用对应前，不把服务价与本地 H3 分数拼成成本点。</p>'
             '<div class="plots">' + panels + '</div><p><a href="cost_score_charts/plot_data.json">数据与排除原因</a></p></main></html>')
     table_rows = ''.join('<tr>' + ''.join('<td>' + html.escape(str(value)) + '</td>' for value in
         [r['benchmark'], LABELS[r['model']], r['condition'], f"{r['score']:.4f}",
-         f"${r['cost_usd']:.4f}", f"{r['complete']}/{r['expected']}"]) + '</tr>' for r in rows)
+         f"${r['cost_usd']:.4f}" + ('*' if r['cost_basis'] == 'assumed_cache' else ''),
+         f"{r['complete']}/{r['expected']}"]) + '</tr>' for r in rows)
     details = ('<h2>实测设置明细</h2><div style="overflow:auto"><table style="width:100%;border-collapse:collapse">'
                '<thead><tr><th>Benchmark</th><th>Model</th><th>Setting</th><th>Score</th><th>Cost/video</th><th>Coverage</th></tr></thead>'
                '<tbody>' + table_rows + '</tbody></table></div>')
@@ -193,13 +227,14 @@ def build(web, main_path, output=None):
         t, v = pair['text'], pair['vision']
         values = [BENCHMARKS[pair['benchmark']][0], LABELS[pair['model']],
                   f"{v['score']:.4f}", f"{t['score']:.4f}",
-                  f"${v['cost_usd']:.4f}", f"${t['cost_usd']:.4f}"]
+                  f"${v['cost_usd']:.4f}" + ('*' if v['cost_basis'] == 'assumed_cache' else ''),
+                  f"${t['cost_usd']:.4f}" + ('*' if t['cost_basis'] == 'assumed_cache' else '')]
         for key in ('mean_input_tokens', 'mean_output_tokens'):
             values += [f"{r[key]:,.0f}" if isinstance(r.get(key), (int, float)) else '—' for r in (v, t)]
         comparison_rows += '<tr>' + ''.join('<td>' + html.escape(str(x)) + '</td>' for x in values) + '</tr>'
     comparison = ('<h2>没有视觉返回时，效果与成本如何变化？</h2>'
         '<p>Text 不附加初始图像，也不提供输出图片查看工具；它仍能通过代码读取允许输入的数值像素。'
-        'Vision-Agent 自主决定是否查看、修订。T2V 两种 track 都没有初始图像。所有行使用同一 benchmark 的完整范围和 实际缓存成本。</p>'
+        'Vision-Agent 自主决定是否查看、修订。T2V 两种 track 都没有初始图像。所有行使用同一 benchmark 的完整范围；带星号的成本为明确标出的缓存估算。</p>'
         '<div style="overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr>'
         '<th>Benchmark</th><th>Model</th><th>Score V</th><th>Score T</th><th>Cost/video V</th><th>Cost/video T</th>'
         '<th>Input V</th><th>Input T</th><th>Output V</th><th>Output T</th></tr></thead><tbody>'
