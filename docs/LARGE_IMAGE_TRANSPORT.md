@@ -39,3 +39,18 @@ normal owning-worker checks in the experiment runbook.
 
 The caller's generation protocol, original input size, request history, and
 output budget stay fixed. Other log roots are unaffected.
+
+## Avoid unnecessary image downloads
+
+Choose the inline threshold from real successful and rejected request sizes.
+The current DeepSeek image route has accepted a 52 MiB inline request, while
+historical requests near 65 MiB were rejected. A 60 MiB threshold retains
+smaller inputs inline and keeps exact-byte URL transport for larger requests.
+
+Optional `direct_cdn_delivery: true` resolves an immutable HF image to its
+CDN download URL, verifies the full original bytes, records the stable source
+URL and expiration, and refreshes expiring links. This avoids repeated HF
+frontend redirects during upstream image loading. Image bytes, text order,
+prompts, dimensions and generation parameters remain unchanged. The feature
+is disabled by default and remains scoped to the authorized proxy log root.
+Signed read URLs stay in private transport receipts, never in Git.

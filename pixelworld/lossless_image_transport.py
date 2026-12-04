@@ -9,7 +9,7 @@ import json
 import os
 from pathlib import Path
 import time
-from urllib.parse import quote
+from urllib.parse import quote, urlparse, parse_qs
 import uuid
 
 def persist(path: Path, data: bytes):
@@ -47,6 +47,27 @@ def replace_inline_images(native, store):
 class HfImageStore:
     def __init__(self,spec):
         self.spec=spec;self.root=Path(spec['cache_root']);self.root.mkdir(parents=True,exist_ok=True)
+    def delivery_asset(self,entry):
+        """Resolve a verified immutable object to a short-lived CDN read URL."""
+        if not self.spec.get('direct_cdn_delivery'):return entry
+        import requests
+        sha=entry['sha256'];path=self.root/'cdn_receipts'/(sha+'.json')
+        if path.exists():
+            cached=json.loads(path.read_text())
+            if cached.get('sha256')==sha and cached.get('bytes_verified')is True and cached.get('expires_at',0)>time.time()+300:
+                return {**entry,'stable_url':entry['url'],'url':cached['url'],'delivery_expires_at':cached['expires_at']}
+        stable=entry['url'].replace('https://hf-mirror.com/','https://huggingface.co/',1)
+        response=requests.get(stable,timeout=(15,90),proxies={'http':self.spec['http_proxy'],'https':self.spec['http_proxy']}if self.spec.get('http_proxy')else None)
+        response.raise_for_status()
+        if hashlib.sha256(response.content).hexdigest()!=sha:raise ValueError('CDN image byte mismatch')
+        if not response.url.startswith('https://'):raise ValueError('CDN delivery must use HTTPS')
+        query=parse_qs(urlparse(response.url).query)
+        try:expiry=float(query['Expires'][0])
+        except (KeyError,ValueError,TypeError):expiry=time.time()+900
+        if expiry<=time.time()+300:raise ValueError('CDN image URL expires too soon')
+        receipt={'sha256':sha,'url':response.url,'bytes_verified':True,'expires_at':expiry,'stable_url':entry['url']}
+        persist(path,json.dumps(receipt,indent=2).encode())
+        return {**entry,'stable_url':entry['url'],'url':receipt['url'],'delivery_expires_at':expiry}
     def ensure_images(self,images):
         from huggingface_hub import HfApi,CommitOperationAdd,hf_hub_download
         from tools.hf_commit_budget import commit
@@ -78,7 +99,13 @@ class HfImageStore:
                 if hashlib.sha256(response.content).hexdigest()!=sha:raise ValueError('Anonymous transport image byte mismatch')
                 entry={'url':url,'sha256':sha,'bytes':len(data),'revision':revision,'bytes_verified':True,'created_at':time.time()}
                 persist(self.root/'receipts'/(sha+'.json'),json.dumps(entry,indent=2).encode());result[sha]=entry
-        lock.close();return result
+        lock.close()
+        if self.spec.get('direct_cdn_delivery'):
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=4)as pool:
+                delivered=list(pool.map(self.delivery_asset,result.values()))
+            result={entry['sha256']:entry for entry in delivered}
+        return result
 
 def transport_for_log_directory(native,log_dir):
     log_dir=Path(log_dir).resolve();spec=None
