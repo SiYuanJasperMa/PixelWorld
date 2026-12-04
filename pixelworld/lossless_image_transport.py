@@ -1,0 +1,94 @@
+"""Opt-in transport for large inline images, preserving exact image bytes and text."""
+from __future__ import annotations
+import base64
+import copy
+import errno
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import time
+from urllib.parse import quote
+import uuid
+
+def persist(path: Path, data: bytes):
+    while True:
+        try:
+            path.parent.mkdir(parents=True,exist_ok=True)
+            temp=path.with_name(path.name+'.tmp.'+uuid.uuid4().hex)
+            with temp.open('wb')as f:f.write(data);f.flush();os.fsync(f.fileno())
+            os.replace(temp,path);return
+        except OSError as e:
+            if e.errno not in (errno.ENOSPC,errno.EDQUOT,errno.EROFS):raise
+            time.sleep(5)
+
+def replace_inline_images(native, store):
+    converted=copy.deepcopy(native);parts=[];images={}
+    for message in converted.get('messages',[]):
+        for part in message.get('content',[]):
+            if part.get('type')!='image_url':continue
+            value=part.get('image_url');url=value.get('url')if isinstance(value,dict)else value
+            if not isinstance(url,str)or not url.startswith('data:image/'):continue
+            header,encoded=url.split(',',1)
+            if header not in ('data:image/png;base64','data:image/jpeg;base64'):raise ValueError('Only exact PNG/JPEG byte transport is supported')
+            data=base64.b64decode(encoded,validate=True);sha=hashlib.sha256(data).hexdigest();mime=header[5:].split(';')[0]
+            images[sha]=(mime,data);parts.append((part,sha))
+    if not parts:return native,[]
+    assets=store.ensure_images(images)
+    for part,sha in parts:
+        asset=assets[sha]
+        if asset.get('sha256')!=sha or asset.get('bytes_verified')is not True:raise ValueError('Unverified image transport asset')
+        if not asset.get('url','').startswith('https://'):raise ValueError('Image transport requires an immutable public HTTPS URL')
+        if isinstance(part['image_url'],dict):part['image_url']['url']=asset['url']
+        else:part['image_url']=asset['url']
+    return converted,[assets[sha]for sha in images]
+
+class HfImageStore:
+    def __init__(self,spec):
+        self.spec=spec;self.root=Path(spec['cache_root']);self.root.mkdir(parents=True,exist_ok=True)
+    def ensure_images(self,images):
+        from huggingface_hub import HfApi,CommitOperationAdd,hf_hub_download
+        from tools.hf_commit_budget import commit
+        import requests
+        token=Path(self.spec['token_file']).read_text().strip();api=HfApi(token=token);repo=self.spec['repo_id'];prefix=self.spec.get('prefix','transport/images')
+        lock=(self.root/'publisher.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX)
+        result={};missing={}
+        for sha,(mime,data)in images.items():
+            path=self.root/'receipts'/(sha+'.json')
+            if path.exists():
+                entry=json.loads(path.read_text())
+                if entry.get('sha256')==sha and entry.get('bytes_verified')is True:
+                    host=self.spec.get('public_image_host','https://huggingface.co')
+                    url=host+'/'+entry['url'].split('/',3)[3]
+                    if url!=entry['url']:
+                        response=requests.get(url,timeout=(15,90),proxies={'http':self.spec['http_proxy'],'https':self.spec['http_proxy']}if self.spec.get('http_proxy')else None);response.raise_for_status()
+                        if hashlib.sha256(response.content).hexdigest()!=sha:raise ValueError('Mirror image byte mismatch')
+                        entry={**entry,'url':url};persist(path,json.dumps(entry,indent=2).encode())
+                    result[sha]=entry;continue
+            ext='png'if mime=='image/png'else'jpg';name=prefix+'/'+sha+'.'+ext;local=self.root/'assets'/(sha+'.'+ext)
+            persist(local,data);missing[sha]=(name,local,data)
+        if missing:
+            revision=commit(api,repo_id=repo,repo_type='dataset',operations=[CommitOperationAdd(path_in_repo=n,path_or_fileobj=str(p))for n,p,_ in missing.values()],commit_message='Preserve exact input image bytes for large-request transport').oid
+            for sha,(name,local,data)in missing.items():
+                fetched=Path(hf_hub_download(repo,name,repo_type='dataset',revision=revision,token=token)).read_bytes()
+                if hashlib.sha256(fetched).hexdigest()!=sha:raise ValueError('Transport upload byte mismatch')
+                url=self.spec.get('public_image_host','https://huggingface.co')+'/datasets/'+repo+'/resolve/'+revision+'/'+quote(name,safe='/')
+                response=requests.get(url,timeout=(15,90),proxies={'http':self.spec['http_proxy'],'https':self.spec['http_proxy']}if self.spec.get('http_proxy')else None);response.raise_for_status()
+                if hashlib.sha256(response.content).hexdigest()!=sha:raise ValueError('Anonymous transport image byte mismatch')
+                entry={'url':url,'sha256':sha,'bytes':len(data),'revision':revision,'bytes_verified':True,'created_at':time.time()}
+                persist(self.root/'receipts'/(sha+'.json'),json.dumps(entry,indent=2).encode());result[sha]=entry
+        lock.close();return result
+
+def transport_for_log_directory(native,log_dir):
+    log_dir=Path(log_dir).resolve();spec=None
+    for parent in list(log_dir.parents)[:5]:
+        candidate=parent/'control/lossless_image_transport.local.json'
+        if candidate.is_file():spec=json.loads(candidate.read_text());break
+    if not spec or not spec.get('enabled'):return native,[]
+    allowed=Path(spec['authorized_log_root']).resolve()
+    if log_dir!=allowed and allowed not in log_dir.parents:return native,[]
+    if not spec.get('publication_authorized'):raise ValueError('Image publication has not been authorized')
+    size=len(json.dumps(native,ensure_ascii=False).encode())
+    if size<spec.get('minimum_request_bytes',8*1024*1024):return native,[]
+    return replace_inline_images(native,HfImageStore(spec))

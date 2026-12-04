@@ -232,6 +232,11 @@ class Bridge(BaseHTTPRequestHandler):
             if getattr(self.server,'lossless_input_images',False):
                 from pixelworld.traex_image_transport import lossless_payload
                 payload=lossless_payload(payload)
+            from pixelworld.lossless_image_transport import transport_for_log_directory
+            payload,transport_assets=transport_for_log_directory(payload,self.server.log_dir)
+            if transport_assets:
+                record['lossless_image_transport']={'assets':transport_assets,'text_unchanged':True,'resized':False}
+                save_log('transport.json',record['lossless_image_transport'])
             credential=json.loads(self.server.auth_file.read_text())['trae']
             auth=credential['access_token']
             if credential.get('credential_kind')!='cloud_cli_jwt':
