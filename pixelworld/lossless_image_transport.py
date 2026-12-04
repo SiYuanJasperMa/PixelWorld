@@ -137,7 +137,7 @@ class HfImageStore:
             result={entry['sha256']:entry for entry in delivered}
         return result
 
-def reencode_large_pngs(native, minimum_bytes):
+def reencode_large_pngs(native, minimum_bytes, *, webp_by_source_sha256=None):
     """Re-encode oversized PNGs while verifying identical pixels and dimensions."""
     from PIL import Image
 
@@ -153,25 +153,36 @@ def reencode_large_pngs(native, minimum_bytes):
             if not isinstance(url,str) or not url.startswith(prefix) or (len(url)-len(prefix))*3//4<minimum_bytes:
                 continue
             original=base64.b64decode(url[len(prefix):],validate=True)
+            original_sha=hashlib.sha256(original).hexdigest()
+            cached=(webp_by_source_sha256 or {}).get(original_sha)
+            mime='image/webp' if cached else 'image/png'
+            method='pixel_exact_webp_reencode' if cached else 'pixel_exact_png_reencode'
             with Image.open(io.BytesIO(original)) as image:
                 if image.format!='PNG' or getattr(image,'n_frames',1)!=1 or image.mode not in ('RGB','RGBA'):
                     continue
                 pixels=image.convert('RGBA').tobytes()
-                optimized=image.convert('RGB') if image.mode=='RGBA' and image.getchannel('A').getextrema()==(255,255) else image
-                buffer=io.BytesIO()
-                options={name:image.info[name] for name in ('icc_profile','exif') if name in image.info}
-                optimized.save(buffer,format='PNG',optimize=True,**options)
-                replacement=buffer.getvalue()
+                if cached:
+                    replacement=Path(cached['path']).read_bytes()
+                    if hashlib.sha256(replacement).hexdigest()!=cached['sha256']:
+                        raise ValueError('Pre-encoded WebP bytes differ from the recorded digest')
+                else:
+                    optimized=image.convert('RGB') if image.mode=='RGBA' and image.getchannel('A').getextrema()==(255,255) else image
+                    buffer=io.BytesIO()
+                    options={name:image.info[name] for name in ('icc_profile','exif') if name in image.info}
+                    optimized.save(buffer,format='PNG',optimize=True,**options)
+                    replacement=buffer.getvalue()
                 if len(replacement)>=len(original):
                     continue
                 with Image.open(io.BytesIO(replacement)) as check:
-                    if check.size!=image.size or check.convert('RGBA').tobytes()!=pixels:
-                        raise ValueError('Lossless PNG re-encoding changed the decoded input')
-                evidence.append({'original_sha256':hashlib.sha256(original).hexdigest(),
+                    expected_format='WEBP' if cached else 'PNG'
+                    if (check.format!=expected_format or check.size!=image.size
+                            or check.convert('RGBA').tobytes()!=pixels):
+                        raise ValueError('Lossless re-encoding changed the decoded input')
+                evidence.append({'original_sha256':original_sha,
                                  'transmitted_sha256':hashlib.sha256(replacement).hexdigest(),
                                  'original_bytes':len(original),'transmitted_bytes':len(replacement),
-                                 'dimensions':list(image.size),'method':'pixel_exact_png_reencode','bytes_verified':True})
-            encoded=prefix+base64.b64encode(replacement).decode()
+                                 'dimensions':list(image.size),'method':method,'bytes_verified':True})
+            encoded='data:'+mime+';base64,'+base64.b64encode(replacement).decode()
             if isinstance(value,dict):
                 value['url']=encoded
             else:
@@ -189,7 +200,7 @@ def transport_for_log_directory(native,log_dir):
     if log_dir!=allowed and allowed not in log_dir.parents:return native,[]
     minimum_png_size=spec.get('minimum_png_reencode_bytes')
     if minimum_png_size is not None:
-        return reencode_large_pngs(native,minimum_png_size)
+        return reencode_large_pngs(native,minimum_png_size,webp_by_source_sha256=spec.get('webp_by_source_sha256'))
     if not spec.get('publication_authorized'):raise ValueError('Image publication has not been authorized')
     size=len(json.dumps(native).encode())
     if size<spec.get('minimum_request_bytes',8*1024*1024):return native,[]

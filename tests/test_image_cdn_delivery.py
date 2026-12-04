@@ -86,3 +86,25 @@ def test_seed_png_reencoding_preserves_dimensions_pixels_and_original_request():
     assert notes[0]['transmitted_sha256']==hashlib.sha256(data).hexdigest()
     with Image.open(io.BytesIO(data)) as received:
         assert received.size==image.size and received.convert('RGBA').tobytes()==image.tobytes()
+
+
+def test_seed_uses_preverified_webp_only_for_its_recorded_source(tmp_path):
+    img=Image.new('RGBA',(128,64),(10,20,30,255))
+    source=io.BytesIO()
+    img.save(source,format='PNG',compress_level=0)
+    target=tmp_path/'replacement.webp'
+    img.convert('RGB').save(target,format='WEBP',lossless=True)
+    digest=lambda data:hashlib.sha256(data).hexdigest()
+    original=source.getvalue()
+    replaced=target.read_bytes()
+    native={'messages':[{'content':[{'type':'image_url','image_url':
+        {'url':'data:image/png;base64,'+base64.b64encode(original).decode()}}]}]}
+    table={digest(original):{'path':str(target),'sha256':digest(replaced)}}
+    result,evidence=reencode_large_pngs(native,1,webp_by_source_sha256=table)
+    url=result['messages'][0]['content'][0]['image_url']['url']
+    assert url=='data:image/webp;base64,'+base64.b64encode(replaced).decode()
+    assert evidence[0]['method']=='pixel_exact_webp_reencode'
+    Image.new('RGB',img.size,(30,20,10)).save(target,format='WEBP',lossless=True)
+    table[digest(original)]['sha256']=digest(target.read_bytes())
+    with pytest.raises(ValueError,match='changed the decoded input'):
+        reencode_large_pngs(native,1,webp_by_source_sha256=table)
