@@ -54,6 +54,9 @@ def payload(status):
     supplementary_browser = assets/'supplementary_results.html'
     if supplementary_browser.exists():
         files[supplementary_browser.name] = supplementary_browser.read_text()
+    image_live = assets/'image_benchmarks_live.js'
+    if image_live.exists():
+        files[image_live.name] = image_live.read_text()
     image_browser = assets/'image_benchmarks.html'
     if image_browser.exists():
         files[image_browser.name] = image_browser.read_text()
