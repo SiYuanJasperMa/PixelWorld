@@ -34,6 +34,14 @@ def reported_cost(row):
     if basis == 'recorded_cache':
         if row['reported_cost_usd'] != row.get('actual_cache_cost_usd'):
             return None, 'invalid_recorded_cost'
+    elif basis == 'complete_usage_subset':
+        covered = row.get('reported_cost_covered_cases')
+        total = row.get('reported_cost_total_cases')
+        if (type(covered) is not int or type(total) is not int or not 0 < covered < total
+                or total != row.get('complete') or covered != row.get('cache_complete_cases')
+                or total - covered != row.get('usage_missing_cases')
+                or row.get('actual_cache_cost_usd') is not None):
+            return None, 'invalid_cost_coverage'
     elif basis == 'assumed_cache':
         rate = row.get('reported_assumed_cache_hit_rate')
         if (type(rate) not in (float, int) or not math.isfinite(rate) or not 0 <= rate <= 1
@@ -82,7 +90,8 @@ def collect(costs, main, analysis=None):
         elif not isinstance(score, (float, int)):
             reason = 'full-scope score pending'
         cost, cost_basis = reported_cost(row)
-        if not isinstance(cost, (float, int)) or cost <= 0 or row.get('usage_missing_cases', 0):
+        if (not isinstance(cost, (float, int)) or cost <= 0
+                or (row.get('usage_missing_cases', 0) and cost_basis != 'complete_usage_subset')):
             reason = reason or 'complete token accounting unavailable'
         if reason:
             excluded.append({'benchmark': bench, 'model': model, 'condition': row.get('condition'), 'reason': reason})
@@ -149,8 +158,10 @@ def draw(bench, rows, output):
         for row in values:
             name = setting(row)
             volume = {'480p': 4/9, '1080p': 2.25, '12 FPS': .5, '48 FPS': 2}.get(name, 1)
+            subset = row['cost_basis'] == 'complete_usage_subset'
             ax.scatter(row['cost_usd'], row['score'], s=85 * volume, marker=markers[name],
-                       color=COLORS[model], linewidths=1.2, zorder=3, alpha=.9)
+                       facecolors='none' if subset else COLORS[model], edgecolors=COLORS[model],
+                       linewidths=1.2, zorder=3, alpha=.9)
     if not rows:
         ax.set_xlim(.01, 3); ax.set_ylim(0, 1)
         ax.text(.5, .5, 'Awaiting full-scope score and cost accounting', transform=ax.transAxes,
@@ -170,6 +181,8 @@ def draw(bench, rows, output):
             if any(r['cost_basis'] == 'assumed_cache' for r in rows)
             else 'Measured full-cohort scores; official Standard tariffs and recorded cache use.')
     fig.text(.04, .055, note, fontsize=7, color='#64748b')
+    if any(r['cost_basis'] == 'complete_usage_subset' for r in rows):
+        fig.text(.56, .055, 'Hollow marks: mean over complete usage only.', fontsize=7, color='#64748b')
     fig.text(.04, .03, 'Bubble area: output pixel volume. Lines: one-factor changes. Retry, tool/GPU, and judge costs excluded.', fontsize=7, color='#64748b')
     fig.tight_layout(rect=(0, .19, 1, 1))
     for ext in ('svg', 'png', 'pdf'):
@@ -190,12 +203,15 @@ def build(web, main_path, output=None):
                     'price_document_sha256', 'price_checked_utc', 'pricing_basis', 'cost_audit', 'score_source')} for r in rows]
     for public, row in zip(public_rows, rows):
         public.update({k: row.get(k) for k in ('cost_basis', 'reported_assumed_cache_hit_rate',
-                                             'actual_cache_cost_usd', 'cost_estimate_note')})
+                                             'actual_cache_cost_usd', 'cost_estimate_note',
+                                             'reported_cost_covered_cases', 'reported_cost_total_cases')})
     estimates = [r for r in public_rows if r['cost_basis'] == 'assumed_cache']
+    subsets = [r for r in public_rows if r['cost_basis'] == 'complete_usage_subset']
     proof = {'updated_utc': utc_now(), 'main_snapshot_utc': main.get('updated_utc'),
              'cost_snapshot_epoch': costs.get('updated_at'), 'cache_assumption': None,
              'cache_basis': 'recorded_with_marked_estimates' if estimates else 'reported_api_counters',
              'explicit_cache_estimates': estimates,
+             'complete_usage_subset_costs': subsets,
              'cost_snapshot_sha256': hashlib.sha256(costs_path.read_bytes()).hexdigest(),
              'main_snapshot_sha256': hashlib.sha256(main_path.read_bytes()).hexdigest(),
              'rows': public_rows, 'excluded': excluded, 'baseline_cost_score_pairs_verified': False,
@@ -208,15 +224,24 @@ def build(web, main_path, output=None):
             '.plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}figure{background:white;margin:0;border:1px solid #dfe5ee;border-radius:12px;padding:12px}img{width:100%}a{color:#2563eb}@media(max-width:850px){.plots{grid-template-columns:1fr}}</style>'
             '<main><a href="index.html">← 主实验</a> · <a href="analyses.html">分析进度</a><h1>成本与物理效果</h1>'
             '<p>横轴：每个有效视频的 API 成本估计；纵轴：benchmark 分数。颜色表示模型，形状表示设置，点面积表示输出像素量。'
-            '使用实际全量评分，按记录的实际缓存命中和官方未折扣 API 单价计算。失败重试、工具/GPU及评测费用另计；未评完或用量不齐的条件不补点。</p>'
+            '使用全量物理评分，按记录的缓存命中和官方未折扣 API 单价计算。失败重试、工具/GPU 及评测费用另计。</p>'
             + ('<p><b>* GPT-6.1-Sol · Physics-IQ 主实验：缓存记录异常，成本按 95% 缓存命中率估算。'
                '原始计数保留在审计数据；其余组使用实际记录。</b></p>' if estimates else '') +
+            ('<p>空心点为完整用量样本的平均成本，表格在成本旁显示用量覆盖数。</p>' if subsets else '') +
             f'<p>当前可绘制 {proof["plotted_rows"]} 个实测设置；Text 对比仅用表格呈现。{len(excluded)} 个设置待完整评测或用量核验。PhyGenBench 只使用当前 GPT-6.1-Sol 适配，旧 GPT-5.5 分不混入。'
             'Video baseline 的论文分数保留在主表；未核实其同批生成设置与费用对应前，不把服务价与本地 H3 分数拼成成本点。</p>'
             '<div class="plots">' + panels + '</div><p><a href="cost_score_charts/plot_data.json">数据与排除原因</a></p></main></html>')
+    def cost_cell(row):
+        cost = f"${row['cost_usd']:.4f}"
+        if row['cost_basis'] == 'assumed_cache':
+            return cost + '*'
+        if row['cost_basis'] == 'complete_usage_subset':
+            return cost + f" ({row['reported_cost_covered_cases']}/{row['reported_cost_total_cases']})"
+        return cost
+
     table_rows = ''.join('<tr>' + ''.join('<td>' + html.escape(str(value)) + '</td>' for value in
         [r['benchmark'], LABELS[r['model']], r['condition'], f"{r['score']:.4f}",
-         f"${r['cost_usd']:.4f}" + ('*' if r['cost_basis'] == 'assumed_cache' else ''),
+         cost_cell(r),
          f"{r['complete']}/{r['expected']}"]) + '</tr>' for r in rows)
     details = ('<h2>实测设置明细</h2><div style="overflow:auto"><table style="width:100%;border-collapse:collapse">'
                '<thead><tr><th>Benchmark</th><th>Model</th><th>Setting</th><th>Score</th><th>Cost/video</th><th>Coverage</th></tr></thead>'
@@ -227,8 +252,7 @@ def build(web, main_path, output=None):
         t, v = pair['text'], pair['vision']
         values = [BENCHMARKS[pair['benchmark']][0], LABELS[pair['model']],
                   f"{v['score']:.4f}", f"{t['score']:.4f}",
-                  f"${v['cost_usd']:.4f}" + ('*' if v['cost_basis'] == 'assumed_cache' else ''),
-                  f"${t['cost_usd']:.4f}" + ('*' if t['cost_basis'] == 'assumed_cache' else '')]
+                  cost_cell(v), cost_cell(t)]
         for key in ('mean_input_tokens', 'mean_output_tokens'):
             values += [f"{r[key]:,.0f}" if isinstance(r.get(key), (int, float)) else '—' for r in (v, t)]
         comparison_rows += '<tr>' + ''.join('<td>' + html.escape(str(x)) + '</td>' for x in values) + '</tr>'
