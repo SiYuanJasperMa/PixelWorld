@@ -311,10 +311,10 @@ python -m tools.build_registered_cost_snapshot --map runtime.local.json \
 
 The report selects the accepted delivery through the standard inspector and
 includes historical reuse. It preserves missing or partial usage as unknown,
-uses the agreed 70% cache assumption, and applies long-context premiums only
+uses recorded API cache counters and official Standard prices, and applies long-context premiums only
 when deduplicated per-request input/output sums equal terminal run counters.
-Otherwise the report explicitly labels a base-rate estimate. Failed attempts,
-cache writes, tools/GPU and evaluator costs are excluded from this estimate;
+Missing cache counters or unverified premium eligibility remain unknown. Failed attempts,
+tools/GPU and evaluator costs are excluded; reported cache writes use official rates.
 subscription quota consumption is a separate measurement.
 
 Cost/score plots read current main and analysis evaluation snapshots. A full

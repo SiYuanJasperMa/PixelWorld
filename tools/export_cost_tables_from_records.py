@@ -7,13 +7,17 @@ import json
 import math
 from pathlib import Path
 import statistics
+from tools.actual_token_cost import actual_cost
 
 
 def count(value):
     return type(value) is int and value >= 0
 
 
-def cost(record, tariff, hit_rate):
+def cost(record, tariff, hit_rate=None):
+    if hit_rate is None:
+        result,audit=actual_cost(record,tariff)
+        return result,audit.get("reason", "actual cache counters and official Standard rates")
     if not tariff or not all(count(record.get(k)) for k in ('input_tokens', 'output_tokens')):
         return None, 'missing tariff or terminal token totals'
     a, o = record['input_tokens'], record['output_tokens']
@@ -31,8 +35,8 @@ def cost(record, tariff, hit_rate):
     return total, 'matched per-request sums; context premiums applied' if matched else 'base-rate reference; per-request context premiums unverified'
 
 
-def summarize(records, tariffs, hit_rate=.7):
-    if not 0 <= hit_rate <= 1:
+def summarize(records, tariffs, hit_rate=None):
+    if hit_rate is not None and not 0 <= hit_rate <= 1:
         raise ValueError('Cache assumption must be a fraction')
     for tariff in tariffs.values():
         if not tariff.get('source', '').startswith('https://'):
@@ -62,16 +66,18 @@ def summarize(records, tariffs, hit_rate=.7):
             'accepted_cases':len(group), 'accounted_cases':len(known), 'missing_token_cases':len(group)-len(known),
             'mean_input_tokens':statistics.fmean(r['input_tokens'] for r in known) if known else None,
             'mean_output_tokens':statistics.fmean(r['output_tokens'] for r in known) if known else None,
-            'standardized_cache70_cost_usd':statistics.fmean(values) if len(values)==len(group) else None,
-            'covered_mean_cache70_cost_usd':statistics.fmean(values) if values else None,
-            'covered_median_cache70_cost_usd':statistics.median(values) if values else None,
+            'actual_cache_cost_usd':statistics.fmean(values) if hit_rate is None and len(values)==len(group) else None,
+            'covered_mean_actual_cost_usd':statistics.fmean(values) if hit_rate is None and values else None,
+            'standardized_cache70_cost_usd':statistics.fmean(values) if hit_rate==.7 and len(values)==len(group) else None,
+            'covered_mean_cache70_cost_usd':statistics.fmean(values) if hit_rate==.7 and values else None,
+            'covered_median_cache70_cost_usd':statistics.median(values) if hit_rate==.7 and values else None,
             'covered_cost_std_usd':statistics.stdev(values) if len(values)>1 else None,
             'cached_counter_cases':len(cache), 'reported_cache_hit_rate':cached_input/cache_total if cache_total else None,
             'covered_reported_cache_base_rate_cost_usd':statistics.fmean(observed) if observed else None,
             'per_request_verified_cases':sum('matched per-request' in audit for _, _, audit in measured),
             'assumed_cache_hit_rate':hit_rate, 'price_source':tariff.get('source') if tariff else None,
             'pricing_basis':tariff.get('pricing_basis') if tariff else 'tariff unavailable',
-            'cost_scope':'accepted delivery only; failed attempts, cache-write surcharges, tools/GPU and judges excluded',
+            'cost_scope':'accepted delivery only; failed attempts, tools/GPU and judges excluded; reported cache writes included',
             'coverage_status':'complete token coverage' if len(known)==len(group) else 'partial token coverage; covered mean is not the complete-cohort mean',
             'context_premium_status':('not applicable to the cited tariff' if tariff and tariff.get('long_context_input_tokens') is None else
                 'fully verified' if known and all('matched per-request' in audit for _,_,audit in measured) else 'base-rate fallback exists; not an invoice')})

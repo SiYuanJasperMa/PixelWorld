@@ -15,6 +15,7 @@ import time
 from pixelworld.config import load_config
 from pixelworld.supervisor import inspect
 from pixelworld.util import atomic_json, sha256, utc_now
+from tools.actual_token_cost import actual_cost, cached as recorded_cache
 
 
 def number(value):
@@ -54,7 +55,10 @@ def recorded_usage(run):
     return usage, requests
 
 
-def estimate(usage, requests, tariff, hit_rate):
+def estimate(usage, requests, tariff, hit_rate=None):
+    if hit_rate is None:
+        value, audit = actual_cost({**usage, 'request_usages': requests}, tariff)
+        return value, audit.get('reason', 'Actual API cache counters; official Standard tariff'), audit.get('premium_requests', 0)
     if not tariff:
         return None, 'Documented model tariff unavailable', 0
     for key in ('input', 'cached_input', 'output'):
@@ -84,7 +88,7 @@ def estimate(usage, requests, tariff, hit_rate):
     return total, audit, premium
 
 
-def cohort(entry, tariffs, hit_rate):
+def cohort(entry, tariffs, hit_rate=None):
     config = load_config(Path(entry['config']))
     model = config.model(entry['model_key'])
     expected = len(config.case_ids)
@@ -108,7 +112,9 @@ def cohort(entry, tariffs, hit_rate):
             continue
         inputs.append(usage['input_tokens'])
         outputs.append(usage['output_tokens'])
-        value = usage.get('cached_input_tokens')
+        value = (sum(recorded_cache(r) for r in requests)
+                 if requests and all(recorded_cache(r) is not None for r in requests)
+                 else usage.get('cached_input_tokens'))
         if number(value) and value <= usage['input_tokens']:
             cached.append((usage['input_tokens'], value))
         cost, audit, long = estimate(usage, requests, tariff, hit_rate)
@@ -137,15 +143,17 @@ def cohort(entry, tariffs, hit_rate):
            'price_checked_utc': tariff.get('checked_utc') if tariff else None,
            'pricing_basis': tariff.get('pricing_basis') if tariff else None,
            'cost_audit': dict(audits), 'assumed_cache_hit_rate': hit_rate,
+           'actual_cache_cost_usd': (sum(costs) / complete
+                                    if hit_rate is None and complete and len(costs) == complete else None),
            'standardized_cache70_cost_usd': (sum(costs) / complete
-                                           if complete and len(costs) == complete else None),
+                                           if hit_rate == .7 and complete and len(costs) == complete else None),
            'cost_scope': 'accepted delivery only; failed attempts and evaluator costs excluded'}
     return row
 
 
-def build(map_path, tariffs, progress=None, hit_rate=.7):
-    if hit_rate != .7:
-        raise ValueError('The published standardized-cache70 field requires a 70% assumption')
+def build(map_path, tariffs, progress=None, hit_rate=None):
+    if hit_rate not in (None, .7):
+        raise ValueError('Only recorded-cache accounting or explicit historical reproduction is supported')
     data = json.loads(map_path.read_text())
     rows, seen = [], set()
     for entry in data['cohorts']:
@@ -161,8 +169,9 @@ def build(map_path, tariffs, progress=None, hit_rate=.7):
                                    'latest': identity, 'source_records_modified': False})
     return {'updated_at': time.time(), 'updated_utc': utc_now(), 'rows': rows,
             'operator_map_sha256': sha256(map_path), 'assumed_cache_hit_rate': hit_rate,
-            'cost_definition': 'Estimated accepted-delivery API cost with documented tariffs and 70% cache. '
-                'Long-context premiums use matching per-request totals; base-rate fallback is labeled. '
+            'cost_definition': ('Accepted-delivery API equivalent using actual cache counters and official Standard prices. '
+                if hit_rate is None else 'Historical 70% cache scenario; not actual-cache accounting. ') +
+                'Long-context premiums require matching per-request totals; unavailable accounting remains unknown. '
                 'Cache writes, failed attempts, tools/GPU and evaluator costs excluded.',
             'source_records_modified': False}
 

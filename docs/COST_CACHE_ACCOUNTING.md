@@ -1,32 +1,25 @@
-# Actual cache counters and the 70% comparison scenario
+# Actual cache counters and official Standard API prices
 
-The 70% cache-hit estimate is a standardized comparison scenario. It is not the
-measured cache-hit rate and should not be labeled actual API expenditure.
-Where complete reported cache counters are available, an additional estimate
-uses those counters and the same cited input, cached-input and output tariffs.
+Current paper and dashboard costs use reported API cache counters and documented,
+undiscounted Standard list prices. DeepSeek uses its published peak list rates.
+Historical 70% scenarios remain archived and are not the current presentation.
 
-DeepSeek's original accepted-run manifests and native trajectories do contain
-`cached_input_tokens`. The older writing index copied input/output totals but
-omitted the cache field. That export omission must not be described as an API
-that never reports cache use. The cache recovery matches the original manifest
-hash and terminal counts before adding a field; original runs remain unchanged.
+For each call, distinguish uncached input, cached input, reported cache writes and
+output. Apply the model-specific official rates to these categories; reasoning is
+already part of output and is not charged again. Long-context premiums depend on
+individual API requests, not the sum of many requests in a run.
 
-The verified correction and reproducible record inputs are under
-[the writing release's actual-cache supplement](https://huggingface.co/datasets/HuggingFriends/PixelWorld/tree/main/paper_writing/pixelworld-paper-20261201/actual_cache).
-Read `deepseek_actual_cache_costs.csv` and the recovery report. The CSV preserves
-both the standardized 70% comparison and the estimate using reported cache use.
-Counts for accepted videos, complete input/output totals and verified cache
-totals are separate. A covered-sample average is not a full-cohort average.
+A missing cache counter is unknown. An explicitly reported zero is valid.
+When deduplicated request input/output totals match terminal run counters, use
+the request cache counters; preserve any disagreement with legacy aggregate cache
+fields as an audit note. Original manifests and API traces are never modified.
 
-For a run with reported input total I, cached input C and output O, the estimate
-is `(I-C)*input_rate + C*cached_input_rate + O*output_rate`, with rates converted
-from per-million-token prices. The cohort hit rate is `sum(C)/sum(I)` over the
-same covered runs. Missing cache fields are unknown; an explicitly reported
-zero is valid. Reported reasoning tokens are not charged a second time.
+Full-cohort means require complete accounting for all designated accepted runs.
+Covered-sample means remain separate and never replace a full-cohort point.
+Failed attempts, tools/GPU and evaluation are outside accepted-delivery cost;
+subscription quota use is distinct from an API-price equivalent.
 
-The supplement retains the previously cited DeepSeek off-peak reference.
-Failed attempts, tools/GPU and evaluation remain outside the accepted-delivery
-cost scope. Subscription quota usage and an API-price equivalent are distinct
-from a billed invoice. For models with long-context premiums, verify individual
-request totals before applying the corresponding tariff; a base-rate estimate
-must not be presented as a fully verified premium-adjusted total.
+The actual-cost exporter requires input, cached-input and output tariffs, an
+official source URL, `pricing_tier: standard`, and no discount multiplier.
+Reported write categories use the applicable official write tariff.
+The current data release is linked from the latest writing-package update.

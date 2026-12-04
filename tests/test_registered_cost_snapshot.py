@@ -72,7 +72,7 @@ def test_missing_official_tariff_does_not_substitute_another_model_price():
 def test_phygen_plot_uses_current_full_scope_judge_score():
     from tools.build_cost_score_plots import collect
     row = {'benchmark': 'phygenbench', 'model': 'gpt62-sol', 'condition': 'phygenbench_text',
-           'complete': 160, 'expected': 160, 'standardized_cache70_cost_usd': .8,
+           'complete': 160, 'expected': 160, 'actual_cache_cost_usd': .8,
            'usage_missing_cases': 0, 'metrics': {'Overall': .99}}
     analysis = {'conditions': [{'id': 'phygenbench_text', 'models': [{
         'key': 'gpt62-sol', 'complete': 160, 'evaluation': {
@@ -85,7 +85,7 @@ def test_phygen_plot_uses_current_full_scope_judge_score():
 def test_incomplete_current_analysis_cannot_fall_back_to_legacy_score():
     from tools.build_cost_score_plots import collect
     row = {'benchmark': 'physics_iq', 'model': 'gpt62-sol', 'condition': 'physics_iq_fps48',
-           'complete': 198, 'expected': 198, 'standardized_cache70_cost_usd': .8,
+           'complete': 198, 'expected': 198, 'actual_cache_cost_usd': .8,
            'usage_missing_cases': 0, 'metrics': {'Verified': 99}}
     analysis = {'conditions': [{'id': 'physics_iq_fps48', 'models': [{
         'key': 'gpt62-sol', 'complete': 198, 'evaluation': {'full_scope_scored': False}}]}]}

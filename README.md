@@ -1,4 +1,7 @@
 # PixelWorld
+
+Latest cost accounting: [actual cache and official Standard prices](docs/RESULTS_UPDATE_20261204.md).
+
 Latest writing-data update: [DeepSeek/Claude costs and supplementary experiments](docs/RESULTS_UPDATE_20261201.md).
 
 

@@ -16,8 +16,8 @@ BENCHMARKS = {'physics_iq': ('Physics-IQ · I2V', 'Verified (%)', 'Verified'),
 LABELS = {'gpt61-sol': 'GPT-6.1-Sol', 'gpt62-sol': 'GPT-6.2-Sol',
           'gpt62-astra-native': 'GPT-6.2-Astra', 'gpt56-sol': 'GPT-5.6-Sol',
           'gpt56-terra': 'GPT-5.6-Terra', 'gpt56-luna': 'GPT-5.6-Luna',
-          'deepseek-v41': 'DeepSeek-V4.1-Flash'}
-COLORS = dict(zip(LABELS, ['#2563eb', '#dc2626', '#9333ea', '#0891b2', '#7c3aed', '#059669', '#d97706']))
+          'deepseek-v41': 'DeepSeek-V4.1-Flash', 'claude-opus-5-5': 'Claude Opus 5.5'}
+COLORS = dict(zip(LABELS, ['#2563eb', '#dc2626', '#9333ea', '#0891b2', '#7c3aed', '#059669', '#d97706', '#334155']))
 MAIN = {'main720p24fps', 'standard720p24fps', 't2v720p24fps'}
 
 
@@ -59,7 +59,7 @@ def collect(costs, main, analysis=None):
             reason = 'matched GPT-6.1-Sol analysis aggregate pending; GPT-5.5 excluded'
         elif not isinstance(score, (float, int)):
             reason = 'full-scope score pending'
-        cost = row.get('standardized_cache70_cost_usd')
+        cost = row.get('actual_cache_cost_usd')
         if not isinstance(cost, (float, int)) or cost <= 0 or row.get('usage_missing_cases', 0):
             reason = reason or 'complete token accounting unavailable'
         if reason:
@@ -73,6 +73,8 @@ def collect(costs, main, analysis=None):
 
 
 def setting(row):
+    if 'thinking_medium' in row['condition']: return 'Medium'
+    if 'thinking_xhigh' in row['condition']: return 'Xhigh'
     value = row['condition']
     for suffix, title in [('res480', '480p'), ('res1080', '1080p'), ('fps12', '12 FPS'),
                           ('fps48', '48 FPS'), ('thinking_low', 'Low'), ('thinking_higher', 'Higher'), ('text', 'Text')]:
@@ -113,7 +115,7 @@ def draw(bench, rows, output):
     for row in rows:
         by_model.setdefault(row['model'], []).append(row)
     markers = {'Main': 'o', '480p': 'v', '1080p': '^',
-               '12 FPS': '<', '48 FPS': '>', 'Low': 's', 'Higher': 'D'}
+               '12 FPS': '<', '48 FPS': '>', 'Low': 's', 'Higher': 'D', 'Medium': 'P', 'Xhigh': '*'}
     for model, values in by_model.items():
         main = next((r for r in values if r['is_main']), None)
         for group in [('480p', 'Main', '1080p'), ('12 FPS', 'Main', '48 FPS'), ('Low', 'Main', 'Higher')]:
@@ -142,7 +144,7 @@ def draw(bench, rows, output):
     if setting_legend:
         fig.legend(handles=setting_legend, loc='lower center', bbox_to_anchor=(.5, .105),
                    ncol=4, frameon=False, fontsize=7)
-    fig.text(.04, .055, 'Measured full-cohort scores; documented model tariffs, 70% cache assumed. No invented points.', fontsize=7, color='#64748b')
+    fig.text(.04, .055, 'Measured full-cohort scores; official Standard tariffs and recorded cache use. ', fontsize=7, color='#64748b')
     fig.text(.04, .03, 'Bubble area: output pixel volume. Lines: one-factor changes. Retry, tool/GPU, and judge costs excluded.', fontsize=7, color='#64748b')
     fig.tight_layout(rect=(0, .19, 1, 1))
     for ext in ('svg', 'png', 'pdf'):
@@ -162,7 +164,7 @@ def build(web, main_path, output=None):
                     'complete', 'expected', 'reported_cache_hit_rate', 'price_source',
                     'price_document_sha256', 'price_checked_utc', 'pricing_basis', 'cost_audit', 'score_source')} for r in rows]
     proof = {'updated_utc': utc_now(), 'main_snapshot_utc': main.get('updated_utc'),
-             'cost_snapshot_epoch': costs.get('updated_at'), 'cache_assumption': .7,
+             'cost_snapshot_epoch': costs.get('updated_at'), 'cache_assumption': None, 'cache_basis': 'reported_api_counters',
              'cost_snapshot_sha256': hashlib.sha256(costs_path.read_bytes()).hexdigest(),
              'main_snapshot_sha256': hashlib.sha256(main_path.read_bytes()).hexdigest(),
              'rows': public_rows, 'excluded': excluded, 'baseline_cost_score_pairs_verified': False,
@@ -175,7 +177,7 @@ def build(web, main_path, output=None):
             '.plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}figure{background:white;margin:0;border:1px solid #dfe5ee;border-radius:12px;padding:12px}img{width:100%}a{color:#2563eb}@media(max-width:850px){.plots{grid-template-columns:1fr}}</style>'
             '<main><a href="index.html">← 主实验</a> · <a href="analyses.html">分析进度</a><h1>成本与物理效果</h1>'
             '<p>横轴：每个有效视频的 API 成本估计；纵轴：benchmark 分数。颜色表示模型，形状表示设置，点面积表示输出像素量。'
-            '使用实际全量评分，缓存统一按 70% 估计。失败重试、工具/GPU及评测费用另计；未评完或用量不齐的条件不补点。</p>'
+            '使用实际全量评分，按记录的实际缓存命中和官方未折扣 API 单价计算。失败重试、工具/GPU及评测费用另计；未评完或用量不齐的条件不补点。</p>'
             f'<p>当前可绘制 {proof["plotted_rows"]} 个实测设置；Text 对比仅用表格呈现。{len(excluded)} 个设置待完整评测或用量核验。PhyGenBench 只使用当前 GPT-6.1-Sol 适配，旧 GPT-5.5 分不混入。'
             'Video baseline 的论文分数保留在主表；未核实其同批生成设置与费用对应前，不把服务价与本地 H3 分数拼成成本点。</p>'
             '<div class="plots">' + panels + '</div><p><a href="cost_score_charts/plot_data.json">数据与排除原因</a></p></main></html>')
@@ -197,7 +199,7 @@ def build(web, main_path, output=None):
         comparison_rows += '<tr>' + ''.join('<td>' + html.escape(str(x)) + '</td>' for x in values) + '</tr>'
     comparison = ('<h2>没有视觉返回时，效果与成本如何变化？</h2>'
         '<p>Text 不附加初始图像，也不提供输出图片查看工具；它仍能通过代码读取允许输入的数值像素。'
-        'Vision-Agent 自主决定是否查看、修订。T2V 两种 track 都没有初始图像。所有行使用同一 benchmark 的完整范围和 70% 缓存成本估计。</p>'
+        'Vision-Agent 自主决定是否查看、修订。T2V 两种 track 都没有初始图像。所有行使用同一 benchmark 的完整范围和 实际缓存成本。</p>'
         '<div style="overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr>'
         '<th>Benchmark</th><th>Model</th><th>Score V</th><th>Score T</th><th>Cost/video V</th><th>Cost/video T</th>'
         '<th>Input V</th><th>Input T</th><th>Output V</th><th>Output T</th></tr></thead><tbody>'
