@@ -5,6 +5,7 @@ import copy
 import errno
 import fcntl
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -136,6 +137,48 @@ class HfImageStore:
             result={entry['sha256']:entry for entry in delivered}
         return result
 
+def reencode_large_pngs(native, minimum_bytes):
+    """Re-encode oversized PNGs while verifying identical pixels and dimensions."""
+    from PIL import Image
+
+    result=copy.deepcopy(native)
+    evidence=[]
+    for message in result.get('messages',[]):
+        for part in message.get('content',[]):
+            if part.get('type')!='image_url':
+                continue
+            value=part.get('image_url')
+            url=value.get('url') if isinstance(value,dict) else value
+            prefix='data:image/png;base64,'
+            if not isinstance(url,str) or not url.startswith(prefix) or (len(url)-len(prefix))*3//4<minimum_bytes:
+                continue
+            original=base64.b64decode(url[len(prefix):],validate=True)
+            with Image.open(io.BytesIO(original)) as image:
+                if image.format!='PNG' or getattr(image,'n_frames',1)!=1 or image.mode not in ('RGB','RGBA'):
+                    continue
+                pixels=image.convert('RGBA').tobytes()
+                optimized=image.convert('RGB') if image.mode=='RGBA' and image.getchannel('A').getextrema()==(255,255) else image
+                buffer=io.BytesIO()
+                options={name:image.info[name] for name in ('icc_profile','exif') if name in image.info}
+                optimized.save(buffer,format='PNG',optimize=True,**options)
+                replacement=buffer.getvalue()
+                if len(replacement)>=len(original):
+                    continue
+                with Image.open(io.BytesIO(replacement)) as check:
+                    if check.size!=image.size or check.convert('RGBA').tobytes()!=pixels:
+                        raise ValueError('Lossless PNG re-encoding changed the decoded input')
+                evidence.append({'original_sha256':hashlib.sha256(original).hexdigest(),
+                                 'transmitted_sha256':hashlib.sha256(replacement).hexdigest(),
+                                 'original_bytes':len(original),'transmitted_bytes':len(replacement),
+                                 'dimensions':list(image.size),'method':'pixel_exact_png_reencode','bytes_verified':True})
+            encoded=prefix+base64.b64encode(replacement).decode()
+            if isinstance(value,dict):
+                value['url']=encoded
+            else:
+                part['image_url']=encoded
+    return (result,evidence) if evidence else (native,[])
+
+
 def transport_for_log_directory(native,log_dir):
     log_dir=Path(log_dir).resolve();spec=None
     for parent in list(log_dir.parents)[:5]:
@@ -144,6 +187,9 @@ def transport_for_log_directory(native,log_dir):
     if not spec or not spec.get('enabled'):return native,[]
     allowed=Path(spec['authorized_log_root']).resolve()
     if log_dir!=allowed and allowed not in log_dir.parents:return native,[]
+    minimum_png_size=spec.get('minimum_png_reencode_bytes')
+    if minimum_png_size is not None:
+        return reencode_large_pngs(native,minimum_png_size)
     if not spec.get('publication_authorized'):raise ValueError('Image publication has not been authorized')
     size=len(json.dumps(native).encode())
     if size<spec.get('minimum_request_bytes',8*1024*1024):return native,[]

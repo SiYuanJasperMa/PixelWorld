@@ -1,7 +1,8 @@
-import base64,hashlib,json,time
+import base64,hashlib,io,json,time
 from types import SimpleNamespace
 import pytest
-from pixelworld.lossless_image_transport import HfImageStore,replace_inline_images
+from PIL import Image
+from pixelworld.lossless_image_transport import HfImageStore,reencode_large_pngs,replace_inline_images
 
 def entry(data):
     return dict(url='https://hf-mirror.com/datasets/owner/repo/resolve/frozen/object.png',
@@ -64,3 +65,24 @@ def test_mixed_inline_uses_only_enough_verified_cached_assets():
     assert converted[0]==converted[2] and converted[0]['image_url']['url']==entry(original)['url']
     assert converted[1:2]==parts[1:2] and converted[3]=={'type':'text','text':'same text'}
     assert parts[0]['image_url']['url'].startswith('data:')
+
+
+def test_seed_png_reencoding_preserves_dimensions_pixels_and_original_request():
+    image=Image.new('RGBA',(128,64),(255,127,43,255))
+    source=io.BytesIO()
+    image.save(source,format='PNG',compress_level=0)
+    prefix='data:image/png;base64,'
+    url=prefix+base64.b64encode(source.getvalue()).decode()
+    native={'messages':[{'role':'user','content':[
+        {'type':'image_url','image_url':{'url':url}},{'type':'text','text':'original prompt'}
+    ]}]}
+    result,notes=reencode_large_pngs(native,minimum_bytes=1000)
+    original=native['messages'][0]['content']
+    changed=result['messages'][0]['content']
+    assert original[0]['image_url']['url']==url and changed[1]==original[1]
+    data=base64.b64decode(changed[0]['image_url']['url'][len(prefix):])
+    assert len(data)<len(source.getvalue())
+    assert notes[0]['original_sha256']==hashlib.sha256(source.getvalue()).hexdigest()
+    assert notes[0]['transmitted_sha256']==hashlib.sha256(data).hexdigest()
+    with Image.open(io.BytesIO(data)) as received:
+        assert received.size==image.size and received.convert('RGBA').tobytes()==image.tobytes()
