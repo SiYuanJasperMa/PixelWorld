@@ -23,8 +23,23 @@ def persist(path: Path, data: bytes):
             if e.errno not in (errno.ENOSPC,errno.EDQUOT,errno.EROFS):raise
             time.sleep(5)
 
-def replace_inline_images(native, store):
-    converted=copy.deepcopy(native);parts=[];images={}
+def select_offload_images(native, images, savings, store, limit):
+    remaining=len(json.dumps(native).encode())
+    selected={}
+    ordered=sorted(images,key=lambda key:(not store.has_verified_asset(key),-savings[key]))
+    for key in ordered:
+        if remaining<=limit:
+            break
+        if savings[key]>0:
+            selected[key]=images[key]
+            remaining-=savings[key]
+    if remaining>limit:
+        raise ValueError('Inline request exceeds the transport limit after lossless offload planning')
+    return selected
+
+
+def replace_inline_images(native, store, *, inline_limit=None):
+    converted=copy.deepcopy(native);parts=[];images={};savings={}
     for message in converted.get('messages',[]):
         for part in message.get('content',[]):
             if part.get('type')!='image_url':continue
@@ -34,19 +49,33 @@ def replace_inline_images(native, store):
             if header not in ('data:image/png;base64','data:image/jpeg;base64'):raise ValueError('Only exact PNG/JPEG byte transport is supported')
             data=base64.b64decode(encoded,validate=True);sha=hashlib.sha256(data).hexdigest();mime=header[5:].split(';')[0]
             images[sha]=(mime,data);parts.append((part,sha))
+            # Reserve room for a signed CDN URL for every occurrence.
+            savings[sha]=savings.get(sha,0)+len(url)-8192
     if not parts:return native,[]
-    assets=store.ensure_images(images)
+    selected=images if inline_limit is None else select_offload_images(native,images,savings,store,inline_limit)
+    if not selected:return native,[]
+    assets=store.ensure_images(selected)
     for part,sha in parts:
+        if sha not in selected:continue
         asset=assets[sha]
         if asset.get('sha256')!=sha or asset.get('bytes_verified')is not True:raise ValueError('Unverified image transport asset')
         if not asset.get('url','').startswith('https://'):raise ValueError('Image transport requires an immutable public HTTPS URL')
         if isinstance(part['image_url'],dict):part['image_url']['url']=asset['url']
         else:part['image_url']=asset['url']
-    return converted,[assets[sha]for sha in images]
+    if inline_limit is not None and len(json.dumps(converted).encode())>inline_limit:
+        raise ValueError('Verified asset URLs exceed the inline transport limit')
+    return converted,[assets[sha]for sha in selected]
 
 class HfImageStore:
     def __init__(self,spec):
         self.spec=spec;self.root=Path(spec['cache_root']);self.root.mkdir(parents=True,exist_ok=True)
+    def has_verified_asset(self,sha):
+        path=self.root/'receipts'/(sha+'.json')
+        try:
+            entry=json.loads(path.read_text())
+        except (OSError,ValueError):
+            return False
+        return entry.get('sha256')==sha and entry.get('bytes_verified') is True
     def delivery_asset(self,entry):
         """Resolve a verified immutable object to a short-lived CDN read URL."""
         if not self.spec.get('direct_cdn_delivery'):return entry
@@ -116,6 +145,6 @@ def transport_for_log_directory(native,log_dir):
     allowed=Path(spec['authorized_log_root']).resolve()
     if log_dir!=allowed and allowed not in log_dir.parents:return native,[]
     if not spec.get('publication_authorized'):raise ValueError('Image publication has not been authorized')
-    size=len(json.dumps(native,ensure_ascii=False).encode())
+    size=len(json.dumps(native).encode())
     if size<spec.get('minimum_request_bytes',8*1024*1024):return native,[]
-    return replace_inline_images(native,HfImageStore(spec))
+    return replace_inline_images(native,HfImageStore(spec),inline_limit=spec.get('mixed_inline_max_bytes'))

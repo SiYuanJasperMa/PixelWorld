@@ -1,7 +1,7 @@
-import hashlib,json,time
+import base64,hashlib,json,time
 from types import SimpleNamespace
 import pytest
-from pixelworld.lossless_image_transport import HfImageStore
+from pixelworld.lossless_image_transport import HfImageStore,replace_inline_images
 
 def entry(data):
     return dict(url='https://hf-mirror.com/datasets/owner/repo/resolve/frozen/object.png',
@@ -38,3 +38,29 @@ def test_expired_cdn_is_refreshed_and_feature_is_opt_in(tmp_path,monkeypatch):
     monkeypatch.setattr(requests,'get',lambda *a,**k:SimpleNamespace(content=data,url=url,raise_for_status=lambda:None))
     store.spec['direct_cdn_delivery']=True
     assert store.delivery_asset(original)['url']==url
+
+
+def test_mixed_inline_uses_only_enough_verified_cached_assets():
+    original=b'a'*19000
+    other=b'b'*26000
+    known=hashlib.sha256(original).hexdigest()
+    parts=[{'type':'image_url','image_url':{'url':'data:image/png;base64,'+base64.b64encode(raw).decode()}}
+           for raw in (original,other,original)]
+    native={'messages':[{'role':'user','content':parts+[{'type':'text','text':'same text'}]}]}
+
+    class Store:
+        def has_verified_asset(self,key):
+            return key==known
+
+        def ensure_images(self,images):
+            assert images=={known:('image/png',original)}
+            return {known:entry(original)}
+
+    target=70000
+    result,assets=replace_inline_images(native,Store(),inline_limit=target)
+    assert len(json.dumps(result).encode())<=target
+    assert len(assets)==1 and assets[0]['sha256']==known
+    converted=result['messages'][0]['content']
+    assert converted[0]==converted[2] and converted[0]['image_url']['url']==entry(original)['url']
+    assert converted[1:2]==parts[1:2] and converted[3]=={'type':'text','text':'same text'}
+    assert parts[0]['image_url']['url'].startswith('data:')
