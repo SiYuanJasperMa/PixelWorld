@@ -5,15 +5,21 @@ qualitative figures, per-run tokens and observable native conversations belong
 to the same release. Do not infer scores from generation status or rerun accepted
 videos to select better results.
 
-Latest status correction: **Kimi K3 PCVE generation failed** (owner-confirmed,
-December 1); its absent physical/quality scores are unmeasured, not zero and not
-awaiting delivery. Read [the current closeout status](EXPERIMENT_STATUS_20261201.md)
-before interpreting pending cells in older frozen ZIPs.
+Latest update: **Kimi K3 PCVE is now complete**, including official physical
+evaluation and all five appearance metrics on 129 cases. The newer delivery
+supersedes the December 1 failed-delivery status. Start with
+[the December 8 writing update](EVALUATION_CLOSEOUT_20261208.md) and its linked
+HF audit files before interpreting cells in older frozen ZIPs.
 
 ## Download the writing data
 
 - [December 1 update: DeepSeek/Claude costs and new experiment results](RESULTS_UPDATE_20261201.md).
 - [Public dataset](https://huggingface.co/datasets/HuggingFriends/PixelWorld).
+- [Current writing update and verified result files](https://huggingface.co/datasets/HuggingFriends/PixelWorld/tree/main/paper_writing/evaluation_closeout_20261208).
+- The December 8 update incorporates corrected Claude cache-creation billing,
+  original PCVE appearance values, completed Kimi evaluation and matched local
+  PhyGenBench baselines. Its progress file distinguishes ongoing media upload
+  from completed evaluations. The older bundles below remain frozen references.
 - [Writing release](https://huggingface.co/datasets/HuggingFriends/PixelWorld/tree/main/paper_writing/pixelworld-paper-20261130).
 - [Download the writing ZIP](https://huggingface.co/datasets/HuggingFriends/PixelWorld/resolve/main/paper_writing/pixelworld-paper-20261130/paper_writer_bundle.zip).
 - Start with `README.md` and `manifest.json` inside the ZIP.
@@ -29,7 +35,7 @@ The bundle contains:
 | `records/` | Per-run index, reported input/output tokens, immutable HF trace links and coverage/gap reports |
 | `qualitative/` | Fixed case panels and source/provenance records for examples |
 
-## Result-to-source map
+## Frozen November 30 result-to-source map
 
 | Paper material | Frozen data in the writing ZIP | Evaluation / presentation instructions |
 |---|---|---|
@@ -43,13 +49,14 @@ The bundle contains:
 | Qualitative evidence | `qualitative/`, `manuscript/figures/`, `manuscript/tables/qualitative_sources.tex` | Fixed cases and their recorded provenance; follow native trace/video links for further inspection |
 | Supplementary benchmark results | `results/supplementary_all.json`, `manuscript/RESULTS_SNAPSHOT.json` | [Supplementary protocols](SUPPLEMENTARY_RESULTS.md); full WorldArena EWM remains unavailable |
 
-Newly resumed experiments are separate from this frozen result release:
+Earlier resumed experiments are separate from the November 30 frozen release:
 GPT-6.0-Astra main completion, GPT-6.2-Sol Medium/Xhigh Physics-IQ controls,
 and [the official VBench-2.0 physical subset](VBENCH2_PHYSICS3_PROTOCOL.md).
-Kimi/Qwen intake and evaluation are in progress. Their unfinished scores do not
-replace the pending cells in the frozen manuscript. Medium versus Xhigh uses
-the same TRAEX route and harness; older mixed-route High results retain their
-own provenance and are not silently treated as an identical controlled setup.
+Their latest completion state is recorded in the December 8 update. Kimi PCVE
+has since received a complete delivery and evaluation. Current reasoning
+tables identify execution harness versions and the selected Xhigh cohort;
+older cohorts retain their own provenance and are not silently merged into
+an identical controlled setup.
 
 GitHub holds source and protocol documents. Hugging Face holds score data,
 manuscript snapshots, generated media and trace archives. The writing release

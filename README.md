@@ -2,7 +2,7 @@
 
 Latest cost accounting: [actual cache and official Standard prices](docs/RESULTS_UPDATE_20261204.md).
 
-Latest writing-data update: [DeepSeek/Claude costs and supplementary experiments](docs/RESULTS_UPDATE_20261201.md).
+Latest writing-data update: [audited costs, raw PCVE quality, completed Kimi PCVE and matched PhyGenBench baselines](docs/EVALUATION_CLOSEOUT_20261208.md).
 
 
 [WorldArena2 / PhyGround results and progress](https://huggingfriends-pixelworld-dashboard.static.hf.space/supplementary_results.html)

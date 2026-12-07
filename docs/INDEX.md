@@ -7,6 +7,8 @@ Results: https://huggingfriends-pixelworld-dashboard.static.hf.space/index.html
 ## Start here
 
 For manuscript work, start with [the paper-writing handoff](PAPER_WRITER_HANDOFF.md).
+Read [the December 8 update](EVALUATION_CLOSEOUT_20261208.md) for the latest
+cost audit, complete Kimi PCVE and current paper presentation.
 It links one downloadable writing bundle and indexed full native records.
 
 [Experiment runbook](EXPERIMENT_RUNBOOK.md) covers main/analysis experiments,
