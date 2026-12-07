@@ -68,8 +68,9 @@ coordinating edits to the protected collaborator text.
 
 ## Work still authorized
 
-Official PhyGenBench local components continue under the pinned evaluator and
-checkpoints. GPT-4o-dependent results remain blank; no paid GPT-4o call is
+All four official PhyGenBench local components are complete for all eleven
+160-case cohorts (44/44 groups), with native output hashes and original
+checkpoint versions verified. GPT-4o-dependent results remain blank; no paid GPT-4o call is
 authorized. VideoCoCo's original code is available, but the public model
 repository has not supplied the tuned transformer weights needed for its
 reproduction. Keep its measurements blank until that checkpoint is available.
