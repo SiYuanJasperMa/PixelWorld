@@ -61,6 +61,12 @@ authorized. VideoCoCo's original code is available, but the public model
 repository has not supplied the tuned transformer weights needed for its
 reproduction. Keep its measurements blank until that checkpoint is available.
 
+The [official local-component release](https://huggingface.co/datasets/HuggingFriends/PixelWorld/tree/main/paper_writing/phygenbench_official_local_20261208)
+contains complete per-case numeric results, native/published hashes and pinned
+weight revisions. Its [dedicated progress page](https://huggingfriends-pixelworld-dashboard.static.hf.space/phygen_local_progress_20261208.html)
+tracks the four local components separately. These components do not constitute
+the complete official total without the GPT-4o-dependent measurements.
+
 The [closeout progress page](https://huggingfriends-pixelworld-dashboard.static.hf.space/evaluation_closeout_20261208.html)
 reports the observed snapshot. Main-paper physical results remain separate
 from these local component progress counts.
