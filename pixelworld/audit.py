@@ -437,6 +437,18 @@ def outside_command_paths(command: str, workspace: Path, tool_roots: list[Path] 
     # tool directories reads no case data. Do not grant that parent as a
     # general read root: only this bounded, name-only find operand is exempt.
     tool_probes = set()
+    # This bounded listing discovers filenames in Pillow beside the approved
+    # Python interpreter. The literal suffix is not an absolute /../lib path.
+    # Preserve auditing of arbitrary module paths, traversal, and shell reads.
+    pillow_listing = re.compile(
+        r"(?:^|[;&\n])\s*ls\s+\$\(dirname\s+\$\(which\s+python(?:3)?\)\)"
+        r"(?P<suffix>/\.\./lib/python3\.\d+/site-packages/PIL)"
+        r"\s*(?:2>/dev/null\s*)?\|\s*head(?:\s+-(?:\d+|n\s+\d+))?"
+        r"\s*(?=$|[;&\n])")
+    for probe in pillow_listing.finditer(command):
+        position = probe.start('suffix')
+        if not any(start <= position < end for start, end in python_ranges):
+            tool_probes.add(position)
     discovery = re.compile(r"(?:^|[;&|\n])\s*find\s+(?P<root>/[^\s'\";&|<>]+)"
         r"\s+-maxdepth\s+[123](?:\s+-name\s+(?:'python\*'|\"python\*\")\s+-type\s+f"
         r"|\s+-iname\s+(?:'\*python\*'|\"\*python\*\")\s+-o\s+-iname\s+(?:'cv2\*'|\"cv2\*\"))"
