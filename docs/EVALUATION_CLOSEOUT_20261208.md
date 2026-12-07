@@ -1,7 +1,8 @@
 # PixelWorld writing update — December 8, 2026
 
 Start with the [current HF update and audit files](https://huggingface.co/datasets/HuggingFriends/PixelWorld/tree/main/paper_writing/evaluation_closeout_20261208).
-The manuscript changes are pushed to Overleaf as commit `d75533c`.
+The manuscript tables and cost corrections are in Overleaf commit `d75533c`;
+commit `480dd8f` then aligns the machine-readable result index with those tables.
 
 This update supersedes the December 1 failed Kimi PCVE delivery status and the
 older closeout page's PCVE source-delta presentation. GitHub stores protocol
@@ -51,7 +52,12 @@ and handoff documents; HF stores scores, measured costs, case records and media.
 The source ZIP, compiled PDF and all VideoCoder videos have been committed to
 HF after [recovering the stalled Xet transport](HF_UPLOAD_TRANSPORT_RECOVERY.md).
 The HF update records the final remote-file, ZIP and PDF verification receipt.
-[Download the verified writing ZIP](https://huggingface.co/datasets/HuggingFriends/PixelWorld/resolve/main/paper_writing/evaluation_closeout_20261208/paper_writer_update.zip).
+[Download the verified writing ZIP v2](https://huggingface.co/datasets/HuggingFriends/PixelWorld/resolve/main/paper_writing/evaluation_closeout_20261208/paper_writer_update_v2.zip).
+The primary ZIP link also points to v2; v1 remains archived. Start with
+`READ_FIRST.md` and the current `RESULTS_SNAPSHOT.json`. The current index has
+all eleven video agents; historical pending rows remain only under
+`legacy_snapshot`. Its numerical precision matches the displayed tables;
+use the linked raw case records for unrounded statistical analyses.
 Earlier writing bundles and trace indexes remain available through
 [PAPER_WRITER_HANDOFF.md](PAPER_WRITER_HANDOFF.md).
 
