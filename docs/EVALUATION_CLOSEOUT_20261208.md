@@ -48,8 +48,9 @@ and handoff documents; HF stores scores, measured costs, case records and media.
 | VideoCoder generation and evaluation | [VideoCoder reproduction](https://huggingface.co/datasets/HuggingFriends/PixelWorld/tree/main/baselines/phygenbench/video-coder-9b-minimax-h3) | Manifest, final videos and full per-case judge decisions; check upload receipt before assuming media completion |
 | Current completion and cancellation decisions | [progress.json](https://huggingface.co/datasets/HuggingFriends/PixelWorld/blob/main/paper_writing/evaluation_closeout_20261208/progress.json) | Completed evaluation is distinct from ongoing media upload |
 
-The source ZIP and compiled PDF are being uploaded alongside the audit inputs.
-The HF update identifies when the writing ZIP and all media are verified.
+The source ZIP, compiled PDF and all VideoCoder videos have been committed to
+HF after [recovering the stalled Xet transport](HF_UPLOAD_TRANSPORT_RECOVERY.md).
+The HF update records the final remote-file, ZIP and PDF verification receipt.
 Earlier writing bundles and trace indexes remain available through
 [PAPER_WRITER_HANDOFF.md](PAPER_WRITER_HANDOFF.md).
 
