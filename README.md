@@ -169,3 +169,5 @@ licenses for [Physics-IQ](https://github.com/google-deepmind/physics-IQ-benchmar
 Per-case analysis and figure assets: [writer guide](docs/CASE_ANALYSIS_WRITER_GUIDE.md).
 
 Image generation and editing: [Kimi/Qwen full image benchmark runbook](docs/RUN_IMAGE_BENCHMARKS.md) — PhyEditBench TypeE (238) and OmniPhys validation (274), standard Codex harness and complete ZIP delivery.
+
+See the [latest image-table and full198 reference update](docs/RESULTS_UPDATE_20261207_IMAGES_AND_RENDERING.md) for published data locations and metric provenance.
