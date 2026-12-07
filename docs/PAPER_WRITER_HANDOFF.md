@@ -16,6 +16,7 @@ HF audit files before interpreting cells in older frozen ZIPs.
 - [December 1 update: DeepSeek/Claude costs and new experiment results](RESULTS_UPDATE_20261201.md).
 - [Public dataset](https://huggingface.co/datasets/HuggingFriends/PixelWorld).
 - [Current writing update and verified result files](https://huggingface.co/datasets/HuggingFriends/PixelWorld/tree/main/paper_writing/evaluation_closeout_20261208).
+- [Download the verified December 8 writing ZIP](https://huggingface.co/datasets/HuggingFriends/PixelWorld/resolve/main/paper_writing/evaluation_closeout_20261208/paper_writer_update.zip): current manuscript snapshot, compiled PDF and corrected audit inputs. All VideoCoder reproduction videos are separately available from the linked update.
 - The December 8 update incorporates corrected Claude cache-creation billing,
   original PCVE appearance values, completed Kimi evaluation and matched local
   PhyGenBench baselines. Its progress file distinguishes ongoing media upload

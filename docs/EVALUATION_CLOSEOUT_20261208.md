@@ -51,8 +51,14 @@ and handoff documents; HF stores scores, measured costs, case records and media.
 The source ZIP, compiled PDF and all VideoCoder videos have been committed to
 HF after [recovering the stalled Xet transport](HF_UPLOAD_TRANSPORT_RECOVERY.md).
 The HF update records the final remote-file, ZIP and PDF verification receipt.
+[Download the verified writing ZIP](https://huggingface.co/datasets/HuggingFriends/PixelWorld/resolve/main/paper_writing/evaluation_closeout_20261208/paper_writer_update.zip).
 Earlier writing bundles and trace indexes remain available through
 [PAPER_WRITER_HANDOFF.md](PAPER_WRITER_HANDOFF.md).
+
+The updated OmniPhys main table uses Qwen2.5-VL as its judge. Protected front
+matter remains unchanged and may retain earlier GPT-6.1-Sol image-judge claims;
+writers should reconcile those claims with the selected primary judge while
+coordinating edits to the protected collaborator text.
 
 ## Work still authorized
 
