@@ -20,6 +20,8 @@ local file belongs in Git.
 
 **New collaborator entry:** [Gemini Neon/Hydrogen and Astra 6.2 from zero](RUN_GEMINI_NEON_HYDROGEN_MAIN_FROM_ZERO.md) specifies the current three-video/two-image assignment, fixed clients, login, native input preparation, records, ZIP and HF delivery.
 
+**Hunyuan HY4 completion:** [Physics-IQ / PhyGenBench task and full-trace delivery](RUN_HUNYUAN_HY4_VIDEO_COMPLETION.md) specifies the two remaining video benchmarks, the existing WorkBuddy client, per-request input/output/cache accounting, and ZIP/HF delivery.
+
 ## Run main experiments
 
 | Task | Guide |
