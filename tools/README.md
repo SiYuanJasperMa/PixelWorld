@@ -27,6 +27,7 @@ Existing `tools.MODULE` paths remain stable for archived configs and receipts.
 | Model and benchmark launch | `pixelworld doctor`, `run-case`, `matrix run/status` |
 | Manage a restartable matrix | `tools.manage_matrix` |
 | Authorize recorded failed-tail retries | `tools.watch_failed_retries` |
+| Stage pinned Last Exam40-task first-image/prompt inputs | `tools.prepare_world_models_last_exam` |
 | Stage official RBench Common Manipulation inputs | `tools.stage_rbench_common` |
 | RBench official GPT-6.1-Sol scoring | `tools.evaluate_rbench_common_gpt61` · `tools.watch_rbench_common_scores` |
 | PhyGenBench three-stage MCQ scoring | `tools.evaluate_phygen_three_stage_gpt55` with the current GPT-6.1-Sol option |

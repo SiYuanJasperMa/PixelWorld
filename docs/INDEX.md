@@ -22,6 +22,8 @@ local file belongs in Git.
 
 **Hunyuan HY4 completion:** [Physics-IQ / PhyGenBench task and full-trace delivery](RUN_HUNYUAN_HY4_VIDEO_COMPLETION.md) specifies the two remaining video benchmarks, the existing WorkBuddy client, per-request input/output/cache accounting, and ZIP/HF delivery.
 
+**Last Exam collaborator task:** [HY4 / Kimi K3 / Qwen4 from zero](RUN_HY_KIMI_QWEN4_LAST_EXAM_FROM_ZERO.md) gives the pinned40-task input preparation, one-sample Vision-Agent setting, full code/RGB/trace/token/cache contracts and ZIP/HF delivery.
+
 ## Run main experiments
 
 | Task | Guide |
